@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 930" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#e2202f" stop-opacity=".95"/>
+    <stop offset=".45" stop-color="#8d0a18" stop-opacity=".6"/>
+    <stop offset="1" stop-color="#3a0208" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="gown" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2a0208"/><stop offset=".35" stop-color="#8c0f1f"/>
+    <stop offset=".55" stop-color="#520611"/><stop offset=".8" stop-color="#96142a"/><stop offset="1" stop-color="#2c0309"/>
+  </linearGradient>
+  <linearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#a81a2c"/><stop offset=".6" stop-color="#70101c" stop-opacity=".85"/><stop offset="1" stop-color="#40040c" stop-opacity=".55"/>
+  </linearGradient>
+  <linearGradient id="suit" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#4c1a1c"/><stop offset=".3" stop-color="#2a0e12"/><stop offset=".7" stop-color="#1c080b"/><stop offset="1" stop-color="#431418"/>
+  </linearGradient>
+  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+  <pattern id="work" width="16" height="16" patternUnits="userSpaceOnUse">
+    <circle cx="4" cy="4" r="1.1" fill="#f0b879" opacity=".55"/><circle cx="12" cy="12" r=".7" fill="#ffd9a8" opacity=".45"/>
+  </pattern>
+</defs>
+<rect width="450" height="930" fill="#0a0103"/>
+<ellipse cx="225" cy="470" rx="330" ry="420" fill="url(#glow)"/>
+<ellipse cx="225" cy="815" rx="230" ry="48" fill="url(#glow)" opacity=".7"/>
+
+<!-- Groom -->
+<g id="groom">
+  <path d="M283 566 L278 790 Q290 798 305 792 L314 620 L322 792 Q338 798 351 789 L349 566 Z" fill="url(#suit)"/>
+  <path d="M277 789 Q270 806 290 808 L306 806 L305 791 Z M322 791 L321 806 L340 808 Q358 806 351 788 Z" fill="#12050a"/>
+  <path d="M297 330 Q272 338 257 352 Q244 366 241 420 L232 540 Q240 548 252 544 L268 440 L278 500 L272 590 Q314 604 358 590 L352 500 L362 440 L378 544 Q390 548 398 540 L389 420 Q386 366 373 352 Q358 338 333 330 Q315 342 297 330 Z" fill="url(#suit)"/>
+  <path d="M315 345 V588 M268 440 Q264 395 272 372 M362 440 Q366 395 358 372" stroke="#6b2a2c" stroke-width="1.4" fill="none" opacity=".6"/>
+  <path d="M302 308 V334 Q315 344 328 334 V308 Z" fill="#4a1a18"/>
+  <ellipse cx="315" cy="288" rx="25" ry="31" fill="#1b0609"/>
+  <path d="M289 290 Q284 250 316 250 Q347 251 341 292 Q336 268 315 266 Q295 266 289 290 Z" fill="#0e0306"/>
+  <path d="M232 540 q4 16 16 6 M398 540 q-4 16-16 6" stroke="#6a2a24" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M297 330 Q272 338 257 352 Q244 366 241 420 L232 540 M333 330 Q358 338 373 352 Q386 366 389 420 L398 540 M289 290 Q284 250 316 250 Q347 251 341 292" fill="none" stroke="#ff5a4d" stroke-width="2" opacity=".75"/>
+</g>
+
+<!-- Bride -->
+<g id="bride">
+  <path d="M134 470 Q120 520 116 570 Q92 700 14 812 Q70 846 150 822 Q200 850 262 800 Q214 700 196 570 Q190 515 178 470 Z" fill="url(#gown)"/>
+  <path d="M134 470 Q120 520 116 570 Q92 700 14 812 Q70 846 150 822 Q200 850 262 800 Q214 700 196 570 Q190 515 178 470 Z" fill="url(#work)"/>
+  <path d="M140 560 Q128 700 82 816 M158 570 Q160 700 150 820 M176 565 Q190 690 222 812" stroke="#2c0209" stroke-width="5" fill="none" opacity=".5"/>
+  <path d="M132 372 Q112 420 104 500 L98 548 Q106 556 112 546 L130 462 L138 476 Q156 484 176 476 L184 458 L206 542 Q214 550 219 540 L208 480 Q198 410 180 372 Z" fill="#5c0814"/>
+  <path d="M156 290 Q122 292 118 340 Q108 420 80 520 Q50 660 30 790 Q96 764 146 776 Q196 764 238 780 Q224 620 204 480 Q196 390 194 340 Q190 292 156 290 Z" fill="url(#veil)"/>
+  <path d="M156 290 Q122 292 118 340 Q108 420 80 520 Q50 660 30 790 Q96 764 146 776 Q196 764 238 780 Q224 620 204 480 Q196 390 194 340 Q190 292 156 290 Z" fill="url(#work)"/>
+  <path d="M30 790 Q96 764 146 776 Q196 764 238 780" fill="none" stroke="#f0b879" stroke-width="5" stroke-dasharray="2 5" opacity=".75"/>
+  <path d="M148 302 Q132 450 92 700 M166 302 Q184 470 196 700" stroke="#c0303a" stroke-width="1.5" fill="none" opacity=".45"/>
+  <path d="M156 290 Q122 292 118 340 Q108 420 80 520 Q50 660 30 790 M156 290 Q190 292 194 340 Q196 390 204 480 Q224 620 238 780" fill="none" stroke="#ff6153" stroke-width="2.2" opacity=".85"/>
+</g>
+<use href="#bride" opacity=".3" filter="url(#soft)"/>
+</svg>
