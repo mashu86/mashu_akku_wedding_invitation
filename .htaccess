@@ -8,6 +8,8 @@ RedirectMatch 404 /\.git(/|$)
 # The invitation lives at /wedding_invitation_akarsha_mahshook; the bare site address goes there
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # On this computer (localhost) the short address shows the invitation directly
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
     RewriteCond %{REQUEST_URI} ^(.*)/$
     RewriteRule ^(index\.php)?$ %1/wedding_invitation_akarsha_mahshook [R=301,L]
     RewriteCond %{REQUEST_URI} ^(.*)/$
