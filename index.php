@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/lib.php';
 $s = settings();
-$photos = db()->query('SELECT file, caption FROM photos WHERE hidden = 0 ORDER BY id')->fetchAll();
+$photos = db()->query('SELECT file, caption FROM photos WHERE hidden = 0 ORDER BY position, id')->fetchAll();
 $wishCount = (int) db()->query('SELECT COUNT(*) FROM wishes WHERE approved = 1')->fetchColumn();
 
 $day = $s['wedding_date'] ? strtotime($s['wedding_date']) : false;

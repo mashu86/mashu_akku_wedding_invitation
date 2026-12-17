@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($_FILES['photos']['tmp_name'] ?? [] as $tmp) {
                 $name = store_image($tmp, $upload);
                 if ($name) {
-                    db()->prepare('INSERT INTO photos (file, caption) VALUES (?, ?)')
+                    db()->prepare('INSERT INTO photos (file, caption, position) SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM photos')
                         ->execute([$name, mb_substr(trim($_POST['caption'] ?? ''), 0, 150)]);
                     $added++;
                 } else {
@@ -157,6 +157,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($new !== (string) ($_POST['repeat'] ?? '')) back('The two new passwords are not the same.');
             save_setting('admin_hash', password_hash($new, PASSWORD_DEFAULT));
             back('Password changed. It is saved encrypted in the database.');
+        case 'move_photo':
+            // Swap places with the photo just before or after it
+            $ids = db()->query('SELECT id FROM photos ORDER BY position, id')->fetchAll(PDO::FETCH_COLUMN);
+            $at = array_search($id, array_map('intval', $ids), true);
+            $to = $at === false ? false : $at + (($_POST['dir'] ?? '') === 'back' ? -1 : 1);
+            if ($to !== false && isset($ids[$to])) {
+                [$ids[$at], $ids[$to]] = [$ids[$to], $ids[$at]];
+                $q = db()->prepare('UPDATE photos SET position = ? WHERE id = ?');
+                foreach ($ids as $i => $photo) $q->execute([$i + 1, $photo]);
+            }
+            back('Photo order saved.');
         case 'toggle_photo':
             db()->prepare('UPDATE photos SET hidden = 1 - hidden WHERE id = ?')->execute([$id]);
             back('Photo updated.');
@@ -185,7 +196,7 @@ $hidden = fn(string $action, int $id = 0) => '<input type="hidden" name="csrf" v
 $button = fn(string $action, int $id, string $text, bool $ask = true) => '<form method="post" class="inline"' . ($ask ? ' onsubmit="return confirm(\'Are you sure?\')"' : '') . '>' . $hidden($action, $id) . '<button class="small">' . $text . '</button></form>';
 $mark = mb_strtoupper(mb_substr($s['groom'], 0, 1) . '&' . mb_substr($s['bride'], 0, 1));
 if ($logged) {
-    $photos = db()->query('SELECT * FROM photos ORDER BY id')->fetchAll();
+    $photos = db()->query('SELECT * FROM photos ORDER BY position, id')->fetchAll();
     $rsvps = db()->query('SELECT * FROM rsvps ORDER BY id DESC')->fetchAll();
     $wishes = db()->query('SELECT * FROM wishes ORDER BY id DESC')->fetchAll();
     $coming = (int) array_sum(array_column($rsvps, 'guests'));
@@ -329,8 +340,8 @@ document.querySelectorAll('input[type=password]').forEach((input) => {
     <button class="btn">Upload photos</button>
   </form>
   <div class="gallery">
-    <?php foreach ($photos as $p): ?>
-    <figure<?= $p['hidden'] ? ' class="is-hidden"' : '' ?>><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy"><?php if ($p['hidden']): ?><span class="tag">Hidden</span><?php endif ?><figcaption><span><?= e($p['caption']) ?></span><?= $button('toggle_photo', (int) $p['id'], $p['hidden'] ? 'Show' : 'Hide', false) ?><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
+    <?php $last = count($photos) - 1; foreach ($photos as $i => $p): ?>
+    <figure<?= $p['hidden'] ? ' class="is-hidden"' : '' ?>><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy"><?php if ($p['hidden']): ?><span class="tag">Hidden</span><?php endif ?><span class="order"><b><?= $i + 1 ?></b><?php foreach (['back' => ['&#9664;', 'Move earlier', $i === 0], 'next' => ['&#9654;', 'Move later', $i === $last]] as $dir => [$arrow, $label, $off]): ?><form method="post" class="inline"><?= $hidden('move_photo', (int) $p['id']) ?><input type="hidden" name="dir" value="<?= $dir ?>"><button class="move" title="<?= $label ?>" aria-label="<?= $label ?>"<?= $off ? ' disabled' : '' ?>><?= $arrow ?></button></form><?php endforeach ?></span><figcaption><span><?= e($p['caption']) ?></span><?= $button('toggle_photo', (int) $p['id'], $p['hidden'] ? 'Show' : 'Hide', false) ?><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
     <?php endforeach ?>
   </div>
   <?php if (!$photos): ?><p class="empty">No photos yet.</p><?php endif ?>

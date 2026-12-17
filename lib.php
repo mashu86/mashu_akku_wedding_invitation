@@ -122,6 +122,10 @@ function db(): PDO
     $pdo->exec('CREATE TABLE IF NOT EXISTS wishes (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, message VARCHAR(600) NOT NULL, approved TINYINT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4');
     $pdo->exec("CREATE TABLE IF NOT EXISTS rsvps (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, phone VARCHAR(20) NOT NULL DEFAULT '', attending TINYINT NOT NULL, guests INT NOT NULL DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
     if (!$pdo->query("SHOW COLUMNS FROM photos LIKE 'hidden'")->fetch()) $pdo->exec('ALTER TABLE photos ADD hidden TINYINT NOT NULL DEFAULT 0');
+    if (!$pdo->query("SHOW COLUMNS FROM photos LIKE 'position'")->fetch()) {
+        $pdo->exec('ALTER TABLE photos ADD position INT NOT NULL DEFAULT 0');
+        $pdo->exec('UPDATE photos SET position = id');
+    }
     return $pdo;
 }
 
