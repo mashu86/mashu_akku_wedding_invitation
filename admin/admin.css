@@ -109,8 +109,23 @@ audio{max-width:100%;height:36px}
 .gallery figcaption>span{flex:1;min-width:0}
 
 /* Photo order */
-.gallery .order{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:4px}
-.gallery .order b{min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:#000a;color:#fff;font-size:11px;display:grid;place-items:center}
-.gallery .move{width:30px;height:30px;border:0;border-radius:50%;background:#fffffff0;color:var(--red);font-size:12px;cursor:pointer;box-shadow:0 1px 4px #0004}
-.gallery .move:hover{background:var(--red);color:#fff}
-.gallery .move:disabled{opacity:.35;cursor:default;background:#fff;color:#999}
+.order-bar{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0000000d}
+.order-bar .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.order-bar .btn:disabled{opacity:.45;cursor:default;filter:none}
+.order-bar .soft{border:1px solid #e2d6d9;background:#fff;color:var(--red);border-radius:8px;padding:11px 16px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
+.order-bar .soft:hover{background:#fbf3f5}
+.order-bar .unsaved{font-size:12px;font-weight:600;color:#b45309}
+.gallery figure{user-select:none}
+.gallery .num{position:absolute;top:8px;right:8px;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#000a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
+.gallery .grip{position:absolute;top:6px;left:6px;width:32px;height:32px;border:0;border-radius:8px;background:#fffffff0;color:#5b4a4e;font-size:18px;line-height:1;cursor:grab;touch-action:none;box-shadow:0 1px 4px #0003}
+.gallery figure .tag{top:44px}
+.gallery img{cursor:grab}
+.gallery.sorting,.gallery.sorting *{cursor:grabbing!important}
+.gallery figure.dragging{opacity:.55;outline:2px dashed var(--red);outline-offset:2px}
+.gallery .pick{display:none}
+.gallery.picking figure{cursor:pointer}
+.gallery.picking img{cursor:pointer;filter:brightness(.8)}
+.gallery.picking figcaption,.gallery.picking .grip{pointer-events:none;opacity:.4}
+.gallery.picking .pick{display:grid;position:absolute;left:50%;top:75px;width:44px;height:44px;margin-left:-22px;border:2px solid #fff;border-radius:50%;background:#0005;color:#fff;font-size:18px;font-weight:700;place-items:center;box-shadow:0 2px 8px #0006}
+.gallery.picking figure.picked .pick{background:var(--red)}
+.gallery.picking figure.picked img{filter:none}

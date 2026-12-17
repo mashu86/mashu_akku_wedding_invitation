@@ -157,17 +157,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($new !== (string) ($_POST['repeat'] ?? '')) back('The two new passwords are not the same.');
             save_setting('admin_hash', password_hash($new, PASSWORD_DEFAULT));
             back('Password changed. It is saved encrypted in the database.');
-        case 'move_photo':
-            // Swap places with the photo just before or after it
-            $ids = db()->query('SELECT id FROM photos ORDER BY position, id')->fetchAll(PDO::FETCH_COLUMN);
-            $at = array_search($id, array_map('intval', $ids), true);
-            $to = $at === false ? false : $at + (($_POST['dir'] ?? '') === 'back' ? -1 : 1);
-            if ($to !== false && isset($ids[$to])) {
-                [$ids[$at], $ids[$to]] = [$ids[$to], $ids[$at]];
-                $q = db()->prepare('UPDATE photos SET position = ? WHERE id = ?');
-                foreach ($ids as $i => $photo) $q->execute([$i + 1, $photo]);
-            }
-            back('Photo order saved.');
+        case 'save_order':
+            // The full list of photo ids, in the new order
+            $order = array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')));
+            $ids = array_map('intval', db()->query('SELECT id FROM photos')->fetchAll(PDO::FETCH_COLUMN));
+            $check = $order; sort($check); sort($ids);
+            if ($check !== $ids) back('The photo list changed meanwhile. Please arrange again.');
+            $q = db()->prepare('UPDATE photos SET position = ? WHERE id = ?');
+            foreach ($order as $i => $photo) $q->execute([$i + 1, $photo]);
+            back('Photo order updated.');
         case 'toggle_photo':
             db()->prepare('UPDATE photos SET hidden = 1 - hidden WHERE id = ?')->execute([$id]);
             back('Photo updated.');
@@ -339,9 +337,20 @@ document.querySelectorAll('input[type=password]').forEach((input) => {
     <label>Caption (optional)<input name="caption" maxlength="150"></label>
     <button class="btn">Upload photos</button>
   </form>
-  <div class="gallery">
-    <?php $last = count($photos) - 1; foreach ($photos as $i => $p): ?>
-    <figure<?= $p['hidden'] ? ' class="is-hidden"' : '' ?>><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy"><?php if ($p['hidden']): ?><span class="tag">Hidden</span><?php endif ?><span class="order"><b><?= $i + 1 ?></b><?php foreach (['back' => ['&#9664;', 'Move earlier', $i === 0], 'next' => ['&#9654;', 'Move later', $i === $last]] as $dir => [$arrow, $label, $off]): ?><form method="post" class="inline"><?= $hidden('move_photo', (int) $p['id']) ?><input type="hidden" name="dir" value="<?= $dir ?>"><button class="move" title="<?= $label ?>" aria-label="<?= $label ?>"<?= $off ? ' disabled' : '' ?>><?= $arrow ?></button></form><?php endforeach ?></span><figcaption><span><?= e($p['caption']) ?></span><?= $button('toggle_photo', (int) $p['id'], $p['hidden'] ? 'Show' : 'Hide', false) ?><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
+  <?php if (count($photos) > 1): ?>
+  <div class="order-bar" id="orderBar">
+    <p class="hint">Drag a photo to a new place (on a phone, hold the <b>&#10303;</b> handle). Or press <b>Pick order</b> and tap the photos in the order you want: 1, 2, 3&hellip; Nothing changes on the invitation until you press <b>Update order</b>.</p>
+    <div class="row">
+      <button type="button" class="soft" id="pickBtn">Pick order 1, 2, 3&hellip;</button>
+      <form method="post" id="orderForm"><?= $hidden('save_order') ?><input type="hidden" name="ids"><button class="btn" disabled>Update order</button></form>
+      <button type="button" class="soft" id="cancelOrder" hidden>Cancel</button>
+      <span class="unsaved" hidden>Not saved yet</span>
+    </div>
+  </div>
+  <?php endif ?>
+  <div class="gallery" id="photoGrid">
+    <?php foreach ($photos as $i => $p): ?>
+    <figure data-id="<?= (int) $p['id'] ?>"<?= $p['hidden'] ? ' class="is-hidden"' : '' ?>><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy" draggable="false"><span class="num"><?= $i + 1 ?></span><button type="button" class="grip" aria-label="Drag to move" title="Drag to move">&#10303;</button><span class="pick" aria-hidden="true"></span><?php if ($p['hidden']): ?><span class="tag">Hidden</span><?php endif ?><figcaption><span><?= e($p['caption']) ?></span><?= $button('toggle_photo', (int) $p['id'], $p['hidden'] ? 'Show' : 'Hide', false) ?><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
     <?php endforeach ?>
   </div>
   <?php if (!$photos): ?><p class="empty">No photos yet.</p><?php endif ?>
@@ -529,6 +538,107 @@ async function search() {
 }
 document.getElementById('search').addEventListener('submit', (ev) => { ev.preventDefault(); search(); });
 document.querySelectorAll('[data-query]').forEach((b) => b.addEventListener('click', () => { query.value = b.dataset.query; search(); }));
+</script>
+<script>
+// Arrange gallery photos: drag, or pick 1, 2, 3; saved only by "Update order"
+(() => {
+  const grid = document.getElementById('photoGrid'), bar = document.getElementById('orderBar');
+  if (!grid || !bar) return;
+  const form = document.getElementById('orderForm'), save = form.querySelector('button'), pickBtn = document.getElementById('pickBtn');
+  const cancel = document.getElementById('cancelOrder'), note = bar.querySelector('.unsaved');
+  const figures = () => [...grid.querySelectorAll('figure')];
+  const start = figures().map((f) => f.dataset.id).join(',');
+  let picking = false, picked = [];
+  const refresh = () => {
+    figures().forEach((f, i) => { f.querySelector('.num').textContent = i + 1; });
+    const changed = figures().map((f) => f.dataset.id).join(',') !== start;
+    save.disabled = !changed || picking;
+    cancel.hidden = note.hidden = !changed && !picking;
+    if (picking) note.hidden = true;
+  };
+  addEventListener('beforeunload', (e) => { if (!save.disabled) e.preventDefault(); });
+  form.addEventListener('submit', () => {
+    form.ids.value = figures().map((f) => f.dataset.id).join(',');
+    save.disabled = true; // also lets the page leave without the warning
+  });
+  cancel.addEventListener('click', () => {
+    const byId = Object.fromEntries(figures().map((f) => [f.dataset.id, f]));
+    start.split(',').forEach((id) => grid.append(byId[id]));
+    if (picking) stopPicking(false);
+    refresh();
+  });
+
+  // Pick order: tap photos in the wanted order
+  const showPicks = () => figures().forEach((f) => {
+    const n = picked.indexOf(f.dataset.id);
+    f.classList.toggle('picked', n >= 0);
+    f.querySelector('.pick').textContent = n >= 0 ? n + 1 : '';
+  });
+  const stopPicking = (apply) => {
+    if (apply && picked.length) {
+      const byId = Object.fromEntries(figures().map((f) => [f.dataset.id, f]));
+      const rest = figures().filter((f) => !picked.includes(f.dataset.id));
+      [...picked.map((id) => byId[id]), ...rest].forEach((f) => grid.append(f));
+    }
+    picking = false; picked = [];
+    grid.classList.remove('picking');
+    pickBtn.textContent = 'Pick order 1, 2, 3\u2026';
+    showPicks(); refresh();
+  };
+  pickBtn.addEventListener('click', () => {
+    if (picking) return stopPicking(true);
+    picking = true;
+    grid.classList.add('picking');
+    pickBtn.textContent = 'Done picking';
+    refresh();
+  });
+  grid.addEventListener('click', (e) => {
+    if (!picking) return;
+    const f = e.target.closest('figure');
+    if (!f) return;
+    e.preventDefault();
+    const n = picked.indexOf(f.dataset.id);
+    if (n >= 0) picked.splice(n, 1); else picked.push(f.dataset.id);
+    showPicks();
+  }, true);
+
+  // Drag: the whole photo with a mouse, the handle on touch screens
+  grid.addEventListener('pointerdown', (e) => {
+    const f = e.target.closest('figure');
+    if (!f || picking || e.button) return;
+    const onGrip = !!e.target.closest('.grip');
+    if (!onGrip && (e.pointerType !== 'mouse' || e.target.closest('figcaption'))) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let moving = false;
+    const move = (ev) => {
+      if (!moving) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        moving = true;
+        f.classList.add('dragging');
+        grid.classList.add('sorting');
+      }
+      ev.preventDefault();
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#photoGrid figure');
+      if (over && over !== f) {
+        const r = over.getBoundingClientRect();
+        over[ev.clientX > r.left + r.width / 2 ? 'after' : 'before'](f);
+        refresh();
+      }
+      if (ev.clientY < 70) scrollBy(0, -14); else if (ev.clientY > innerHeight - 70) scrollBy(0, 14);
+    };
+    const end = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      f.classList.remove('dragging');
+      grid.classList.remove('sorting');
+    };
+    addEventListener('pointermove', move, { passive: false });
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+  refresh();
+})();
 </script>
 <script>
 document.querySelectorAll('input[type=password]').forEach((input) => {
