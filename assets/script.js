@@ -107,7 +107,8 @@ function openInvitation() {
     gate.classList.add('leave');
     document.body.classList.add('opened');
     document.body.classList.remove('locked');
-    toTop();
+    if (new URLSearchParams(location.search).has('map_theme') && $('#venue')) $('#venue').scrollIntoView({ block: 'start' });
+    else toTop();
   });
   later(6300, () => gate.remove());
 }
@@ -259,10 +260,16 @@ if (cd) {
 const venueMap = $('#venueMap');
 if (venueMap && window.L) {
   const point = venueMap.dataset.point.split(',').map(Number);
-  const map = L.map(venueMap, { scrollWheelZoom: false, attributionControl: true, dragging: !L.Browser.mobile, zoomControl: false }).setView(point, 16);
+  const theme = venueMap.closest('.card').dataset.theme;
+  const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const tiles = {
+    satellite: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Imagery &copy; Esri, Maxar, Earthstar Geographics'],
+  }[theme] || ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', osm];
+  const small = theme === 'postcard';
+  const map = L.map(venueMap, { scrollWheelZoom: false, attributionControl: true, dragging: !L.Browser.mobile && !small, zoomControl: false }).setView(point, { postcard: 15, satellite: 17 }[theme] || 16);
   map.attributionControl.setPrefix(false);
-  L.control.zoom({ position: 'bottomleft' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  if (!small) L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  L.tileLayer(tiles[0], { maxZoom: 19, attribution: tiles[1] }).addTo(map);
   const pin = '<svg viewBox="0 0 40 52"><path d="M20 51C8 34 2 27 2 19a18 18 0 0 1 36 0c0 8-6 15-18 32Z"/><path class="heart-mark" d="M20 29C13 23 10 20 10 16c0-3 2-5 5-5 2 0 4 1 5 3 1-2 3-3 5-3 3 0 5 2 5 5 0 4-3 7-10 13Z"/></svg>';
   L.marker(point, { icon: L.divIcon({ className: 'venue-pin', html: pin, iconSize: [40, 52], iconAnchor: [20, 51] }), interactive: false }).addTo(map);
   new ResizeObserver(() => { map.invalidateSize(); map.setView(point, map.getZoom(), { animate: false }); }).observe(venueMap);

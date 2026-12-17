@@ -341,7 +341,7 @@ footer .sign{font-size:clamp(2rem,11vw,3.2rem);margin-bottom:22px}
 
 /* Venue map in the invitation's colours */
 #venueMap{position:relative;z-index:0;font-family:inherit}
-#venueMap .leaflet-tile-pane{filter:sepia(.7) hue-rotate(-10deg) saturate(1.25) brightness(.93) contrast(1.15)}
+.theme-royal #venueMap .leaflet-tile-pane,.theme-postcard #venueMap .leaflet-tile-pane{filter:sepia(.7) hue-rotate(-10deg) saturate(1.25) brightness(.93) contrast(1.15)}
 #venueMap::after{content:"";position:absolute;inset:0;z-index:450;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 34px #4a081266}
 .venue-pin svg{display:block;width:40px;height:52px;overflow:visible;fill:#e3bf78;stroke:#fff0c4;stroke-width:1.5;filter:drop-shadow(0 5px 6px #000b)}
 .venue-pin .heart-mark{fill:#8c1023;stroke:none}
@@ -390,3 +390,40 @@ footer .sign{font-size:clamp(2rem,11vw,3.2rem);margin-bottom:22px}
 /* The YouTube song plays from here, out of sight */
 .unseen{position:fixed;left:0;bottom:0;z-index:-1;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden}
 .unseen iframe{width:200px;height:200px;margin:0}
+
+/* Venue map designs (chosen in admin) */
+.theme-night .map-box{border-color:#e3bf78;box-shadow:0 0 0 4px #e3bf781f,0 0 40px #e3bf7826,0 18px 40px #000a;background:#0e0e12}
+.theme-night #venueMap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.5) sepia(.4) brightness(.95) contrast(1.05)}
+.theme-night #venueMap::after{box-shadow:inset 0 0 60px #000c}
+.theme-night .venue-pin::before,.theme-satellite .venue-pin::before{content:"";position:absolute;left:50%;bottom:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#ffd98a;animation:pinGlow 2s ease-out infinite}
+@keyframes pinGlow{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(3.2)}}
+.theme-classic .map-box{border:6px solid #fbf3e2;border-radius:18px;background:#f2efe9;box-shadow:0 0 0 1px #cfa45c99,0 16px 34px #0008}
+.theme-classic #venueMap::after{box-shadow:none}
+.theme-classic .venue-pin svg{fill:#9b1027;stroke:#fff}
+.theme-classic .venue-pin .heart-mark{fill:#fff}
+.theme-classic #venueMap .leaflet-bar a{background:#fff;color:#7a0d1f}
+.theme-classic #venueMap .leaflet-control-attribution{background:#ffffffd9;color:#555}
+.theme-classic #venueMap .leaflet-control-attribution a{color:#7a0d1f}
+.theme-satellite .map-box{height:380px;border:2px solid #e3bf78}
+.theme-satellite #venueMap::after{box-shadow:inset 0 0 50px #000b}
+.theme-vintage .map-box{border:3px double #b8925a;border-radius:6px;background:#e8dcc0;box-shadow:0 0 0 6px #e8dcc0,0 0 0 7px #b8925a,0 18px 36px #000a;margin:16px 7px 26px;width:calc(100% - 14px)}
+.theme-vintage #venueMap .leaflet-tile-pane{filter:grayscale(1) sepia(.85) contrast(1.15) brightness(1.04)}
+.theme-vintage #venueMap::after{border-radius:0;box-shadow:inset 0 0 70px #5b3a12aa;background:radial-gradient(circle at 30% 20%,#fff3d222,transparent 60%)}
+.theme-vintage .venue-pin svg{fill:#7a1020;stroke:#f3e6c8}
+.theme-vintage .venue-pin .heart-mark{fill:#f3e6c8}
+.theme-vintage #venueMap .leaflet-bar a{background:#e8dcc0;color:#5b3a12;border-color:#b8925a}
+.theme-vintage #venueMap .leaflet-control-attribution{background:#e8dcc0d9;color:#5b3a12}
+.theme-vintage #venueMap .leaflet-control-attribution a{color:#7a1020}
+.map-box .compass{position:absolute;z-index:460;top:12px;right:12px;width:58px;height:58px;pointer-events:none;fill:none;stroke:#5b3a12;stroke-width:1.2;opacity:.85}
+.map-box .compass path{fill:#e8dcc0}
+.map-box .compass .half{fill:#7a1020}
+.map-box .compass text{fill:#5b3a12;stroke:none;font:700 9px Cinzel,serif;text-anchor:middle}
+.card.map.theme-postcard{display:flex;flex-direction:column}
+.theme-postcard .venue-photo{order:1;aspect-ratio:4/5!important;margin-bottom:0!important;border:6px solid #fbf3e2!important;border-radius:6px!important;box-shadow:0 14px 34px #000a!important;transform:rotate(-1.5deg)}
+.theme-postcard .map-box{order:2;width:150px;height:150px;border-radius:50%;margin:-110px 6px 14px auto;position:relative;z-index:2;border:4px solid #e3bf78;outline:2px dashed #fff8;outline-offset:-12px;box-shadow:0 10px 26px #000c;transform:rotate(6deg)}
+.theme-postcard:not(.has-photo) .map-box{margin:8px auto 20px;width:220px;height:220px}
+.theme-postcard .map-box .leaflet-control-attribution{display:none}
+.theme-postcard h4{order:3}
+.theme-postcard .address{order:4}
+.theme-postcard .btn{order:5;align-self:center}
+.theme-postcard .venue-pin svg{width:30px;height:39px}

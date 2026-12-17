@@ -36,6 +36,7 @@ const DEFAULTS = [
     'bride_address' => '',
     'map_place'     => '',
     'map_point'     => '',
+    'map_theme'     => 'royal',
     'reception_title'    => '',
     'reception_date'     => '',
     'reception_schedule' => '',
@@ -99,6 +100,28 @@ function share_image(string $source): string
         if (filesize($dst) < 300000) break;
     }
     return $ok ? $out . '?v=' . filemtime($dst) : '';
+}
+
+// Designs for the venue map: key => [name, description, tile address]
+const MAP_THEMES = [
+    'royal'     => ['Royal gold', 'Warm sepia map in the invitation colours, gold pin.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    'night'     => ['Night', 'Dark map with a glowing gold pin.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    'classic'   => ['Classic', 'Clean, light map in natural colours.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    'satellite' => ['Satellite', 'Real aerial picture of the venue.', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    'postcard'  => ['Postcard', 'Big venue photo with a round map stamp.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    'vintage'   => ['Vintage', 'Old paper map with a compass.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+];
+
+/** The map tile holding a point, and where the point sits on it (0-1), for small previews. */
+function map_tile(string $point, int $zoom = 16): ?array
+{
+    [$lat, $lng] = array_map('floatval', explode(',', $point) + [0, 0]);
+    if (!$lat && !$lng) return null;
+    $n = 2 ** $zoom;
+    $fx = ($lng + 180) / 360 * $n;
+    $r = deg2rad($lat);
+    $fy = (1 - log(tan($r) + 1 / cos($r)) / M_PI) / 2 * $n;
+    return ['z' => $zoom, 'x' => (int) $fx, 'y' => (int) $fy, 'left' => $fx - (int) $fx, 'top' => $fy - (int) $fy];
 }
 
 const PICTURES = ['hero_photo', 'story_photo', 'schedule_photo', 'seal_photo', 'seal_left_photo', 'seal_right_photo', 'groom_photo', 'bride_photo', 'venue_photo'];

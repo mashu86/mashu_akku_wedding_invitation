@@ -12,6 +12,9 @@ $gi = mb_strtoupper(mb_substr($s['groom'], 0, 1));
 $bi = mb_strtoupper(mb_substr($s['bride'], 0, 1));
 [$mapSrc, $mapLink] = map_urls($s);
 $mapPoint = map_point($s['map_point']) ?: map_point($s['map_link']);
+// Venue map design; ?map_theme= shows another design, for the admin's Preview links
+$mapTheme = $_GET['map_theme'] ?? $s['map_theme'];
+if (!isset(MAP_THEMES[$mapTheme])) $mapTheme = 'royal';
 $schedule = schedule_items($s['schedule']);
 $v = fn(string $f) => e($f) . '?v=' . (int) @filemtime(__DIR__ . '/' . $f);
 $picture = fn(string $key, string $demo) => $s[$key] ? 'uploads/' . $s[$key] : $demo;
@@ -236,15 +239,15 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
 
   </section>
 
-  <section class="reveal">
+  <section class="reveal" id="venue">
     <p class="eyebrow" data-i18n="findWay">Find your way</p>
     <h2 data-i18n="venue">The Venue</h2>
-    <div class="card map">
+    <div class="card map theme-<?= $mapTheme ?><?= $s['venue_photo'] ? ' has-photo' : '' ?>" data-theme="<?= $mapTheme ?>">
       <?php if ($s['venue_photo']): ?><img class="venue-photo" src="<?= $v('uploads/' . $s['venue_photo']) ?>" alt="<?= e($s['venue_name']) ?>" loading="lazy"><?php endif ?>
 
       <h4><?= detail($s, 'venue_name') ?></h4>
       <p class="address"><?= detail($s, 'venue_address') ?></p>
-      <?php if ($mapPoint): ?><div class="map-box" id="venueMap" data-point="<?= e($mapPoint) ?>" role="img" aria-label="Map of <?= e($s['venue_name']) ?>"></div>
+      <?php if ($mapPoint): ?><div class="map-box" id="venueMap" data-point="<?= e($mapPoint) ?>" role="img" aria-label="Map of <?= e($s['venue_name']) ?>"><?php if ($mapTheme === 'vintage'): ?><svg class="compass" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/><circle cx="30" cy="30" r="21"/><path d="M30 5l5 25-5 25-5-25Z"/><path class="half" d="M30 5l5 25h-10Z"/><path d="M5 30l25-4 25 4-25 4Z"/><text x="30" y="15">N</text></svg><?php endif ?></div>
       <?php else: ?><div class="map-box"><iframe title="Venue map" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="<?= e($mapSrc) ?>"></iframe></div><?php endif ?>
       <a class="btn" href="<?= e($mapLink) ?>" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
     </div>

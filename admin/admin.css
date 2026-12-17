@@ -129,3 +129,28 @@ audio{max-width:100%;height:36px}
 .gallery.picking .pick{display:grid;position:absolute;left:50%;top:75px;width:44px;height:44px;margin-left:-22px;border:2px solid #fff;border-radius:50%;background:#0005;color:#fff;font-size:18px;font-weight:700;place-items:center;box-shadow:0 2px 8px #0006}
 .gallery.picking figure.picked .pick{background:var(--red)}
 .gallery.picking figure.picked img{filter:none}
+
+/* Venue map designs */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:16px 0 20px}
+.theme-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 12px;border:2px solid var(--line);border-radius:12px;cursor:pointer;font-weight:400;background:#fff}
+.theme-card:has(input:checked){border-color:var(--red);box-shadow:0 0 0 3px #9b102722}
+.theme-card input{position:absolute;top:16px;left:16px;z-index:3;width:18px;height:18px;accent-color:var(--red)}
+.theme-card b{font-size:14px;margin-top:6px}
+.theme-card small{color:var(--muted);font-size:12px;line-height:1.4;flex:1}
+.theme-card .small-link{align-self:flex-start;margin-top:6px}
+.mini{position:relative;display:block;height:120px;border-radius:8px;overflow:hidden;background:#2a040b}
+.mini-map{position:absolute;inset:0;overflow:hidden}
+.mini-map img{position:absolute;width:256px;height:256px;max-width:none}
+.mini-map i{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-14px 0 0 -7px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e3bf78;border:2px solid #fff0c4;box-shadow:0 2px 4px #0008}
+.mini-royal .mini-map img,.mini-postcard .mini-map img{filter:sepia(.7) hue-rotate(-10deg) saturate(1.25) brightness(.93) contrast(1.15)}
+.mini-night{box-shadow:inset 0 0 0 2px #e3bf78}
+.mini-night .mini-map img{filter:invert(1) hue-rotate(180deg) grayscale(.5) sepia(.4) brightness(.95) contrast(1.05)}
+.mini-classic{border:4px solid #fbf3e2}
+.mini-classic .mini-map i{background:#9b1027;border-color:#fff}
+.mini-vintage{border:3px double #b8925a;background:#e8dcc0}
+.mini-vintage .mini-map img{filter:grayscale(1) sepia(.85) contrast(1.15) brightness(1.04)}
+.mini-vintage .mini-map i{background:#7a1020;border-color:#f3e6c8}
+.mini-vintage .mini-map::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 30px #5b3a12aa}
+.mini-postcard{background:#3a0a12}
+.mini-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mini-postcard .mini-map{inset:auto 8px 8px auto;width:64px;height:64px;border-radius:50%;border:3px solid #e3bf78;box-shadow:0 4px 10px #000a}

@@ -91,6 +91,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 save_setting($key, $value);
             }
             back('Changes saved.');
+        case 'map_theme':
+            $theme = (string) ($_POST['map_theme'] ?? '');
+            if (!isset(MAP_THEMES[$theme])) back('Please choose a map design.');
+            save_setting('map_theme', $theme);
+            back('Map design saved: ' . MAP_THEMES[$theme][0] . '.');
         case 'song':
             $song = (string) ($_POST['song'] ?? '');
             if (!in_array($song, ['nikah', 'celebration', 'romantic', 'file'], true)) back('Please choose a song.');
@@ -201,7 +206,7 @@ if ($logged) {
     $declined = count(array_filter($rsvps, fn($r) => !$r['attending']));
     $pending = count(array_filter($wishes, fn($w) => !$w['approved']));
     $daysLeft = $s['wedding_date'] ? max(0, (int) ceil((strtotime($s['wedding_date']) - time()) / 86400)) : '—';
-    $tabs = ['dashboard' => ['Dashboard', 0], 'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Story & schedule', 0], 'media' => ['Cover & portraits', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
+    $tabs = ['dashboard' => ['Dashboard', 0], 'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Story & schedule', 0], 'media' => ['Cover & portraits', 0], 'map' => ['Venue map', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
 }
 ?>
 <!DOCTYPE html>
@@ -294,6 +299,30 @@ document.querySelectorAll('input[type=password]').forEach((input) => {
     <label>New password again<input type="password" name="repeat" minlength="8" required autocomplete="new-password"></label>
     <p class="hint">Saved encrypted in the database. After this, the password in config.live.php is no longer used.</p>
     <button class="btn">Change password</button>
+  </form>
+</div>
+
+<div class="panel" id="map">
+  <div class="top"><h1>Venue map design</h1></div>
+  <?php $point = map_point($s['map_point']) ?: map_point($s['map_link']); $tile = $point ? map_tile($point) : null; ?>
+  <form method="post" class="card">
+    <?= $hidden('map_theme') ?>
+    <p class="hint">Choose how the venue map looks on the invitation. <b>Preview</b> opens the invitation with that design, without saving it.<?= $tile ? '' : ' Add the exact location in Wedding details to see the map in these pictures.' ?></p>
+    <div class="themes">
+      <?php foreach (MAP_THEMES as $key => [$name, $about, $url]): ?>
+      <label class="theme-card">
+        <input type="radio" name="map_theme" value="<?= $key ?>"<?= $s['map_theme'] === $key ? ' checked' : '' ?>>
+        <span class="mini mini-<?= $key ?>">
+          <?php if ($key === 'postcard' && $s['venue_photo']): ?><img class="mini-photo" src="../uploads/<?= e($s['venue_photo']) ?>" alt="" loading="lazy"><?php endif ?>
+          <?php if ($tile): ?><span class="mini-map"><?php foreach ([-1, 0, 1] as $dy) foreach ([-1, 0, 1] as $dx): ?><img src="<?= e(strtr($url, ['{z}' => $tile['z'], '{x}' => $tile['x'] + $dx, '{y}' => $tile['y'] + $dy])) ?>" alt="" loading="lazy" style="left:calc(50% + <?= round(($dx - $tile['left']) * 256) ?>px);top:calc(50% + <?= round(($dy - $tile['top']) * 256) ?>px)"><?php endforeach ?><i></i></span><?php endif ?>
+        </span>
+        <b><?= e($name) ?></b>
+        <small><?= e($about) ?></small>
+        <a class="small-link" href="../<?= PAGE_NAME ?>?map_theme=<?= $key ?>#venue" target="_blank" rel="noopener">Preview</a>
+      </label>
+      <?php endforeach ?>
+    </div>
+    <button class="btn">Save map design</button>
   </form>
 </div>
 
