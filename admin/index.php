@@ -192,6 +192,7 @@ if ($logged) {
 <title>Wedding Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css?v=<?= (int) filemtime(__DIR__ . '/admin.css') ?>">
+<link rel="icon" type="image/png" href="../assets/icons/icon-32.png">
 </head>
 <?php if (!$logged):
     $needsSetup = ADMIN_PASSWORD === '' && $hash === ''; ?>

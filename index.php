@@ -74,6 +74,9 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
 <meta name="twitter:title" content="<?= e($shareTitle) ?>">
 <meta name="twitter:description" content="<?= e($shareText) ?>">
 <meta name="theme-color" content="#150206">
+<link rel="icon" type="image/png" sizes="32x32" href="<?= $v('assets/icons/icon-32.png') ?>">
+<link rel="icon" type="image/png" sizes="192x192" href="<?= $v('assets/icons/icon-192.png') ?>">
+<link rel="apple-touch-icon" href="<?= $v('assets/icons/icon-180.png') ?>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri&family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Great+Vibes&family=Imperial+Script&family=Noto+Serif+Malayalam:wght@400;600&family=Noto+Serif+Kannada:wght@400;600&display=swap" rel="stylesheet">
 <?php if ($mapPoint): ?><link rel="stylesheet" href="<?= $v('assets/leaflet/leaflet.css') ?>"><?php endif ?>
