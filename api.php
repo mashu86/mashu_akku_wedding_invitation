@@ -35,7 +35,7 @@ try {
     if ($type === 'wish') {
         $message = field('message', 600);
         if ($message === '') reply(false, 'Please write your wish.', 422);
-        db()->prepare('INSERT INTO wishes (name, message) VALUES (?, ?)')->execute([$name, $message]);
+        db()->prepare('INSERT INTO wishes (name, message, approved) VALUES (?, ?, 1)')->execute([$name, $message]);
         $done = 'Your wish has been sent. Thank you for your blessings!';
     } else {
         $attending = field('attending', 1) === '1' ? 1 : 0;

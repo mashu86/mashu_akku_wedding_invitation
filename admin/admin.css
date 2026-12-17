@@ -154,3 +154,21 @@ audio{max-width:100%;height:36px}
 .mini-postcard{background:#3a0a12}
 .mini-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mini-postcard .mini-map{inset:auto 8px 8px auto;width:64px;height:64px;border-radius:50%;border:3px solid #e3bf78;box-shadow:0 4px 10px #000a}
+
+/* Saved YouTube songs */
+.list-title{margin-top:22px;font-size:14px}
+.list-title .hint{font-weight:400;margin-left:6px}
+.song-list{display:grid;gap:10px;margin-top:10px}
+.saved-song{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.saved-song.on{border-color:var(--red);background:#fdf3f4;box-shadow:0 0 0 3px #9b10271a}
+.saved-song img{width:112px;height:63px;object-fit:cover;border-radius:8px;background:#eee}
+.saved-song .about{flex:1;min-width:180px;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.saved-song .about strong{font-size:13.5px;line-height:1.35}
+.saved-song .about .tag{align-self:flex-start;margin-top:3px}
+.tick{width:30px;height:30px;border-radius:50%;border:2px solid #cdbfc3;background:#fff;color:transparent;font-size:15px;font-weight:700;cursor:pointer;display:grid;place-items:center}
+.tick:hover{border-color:var(--red);color:#e7b9c1}
+.saved-song.on .tick{background:var(--red);border-color:var(--red);color:#fff;cursor:default}
+/* Edit a wish */
+.edit-wish{margin-top:8px}
+.edit-wish summary{display:inline-block;cursor:pointer;font-size:12px;font-weight:600;color:var(--red)}
+.edit-wish form{margin-top:8px;max-width:420px}

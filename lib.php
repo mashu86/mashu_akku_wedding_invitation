@@ -142,8 +142,15 @@ function db(): PDO
     }
     $pdo->exec('CREATE TABLE IF NOT EXISTS settings (name VARCHAR(50) PRIMARY KEY, value TEXT NOT NULL) CHARACTER SET utf8mb4');
     $pdo->exec("CREATE TABLE IF NOT EXISTS photos (id INT AUTO_INCREMENT PRIMARY KEY, file VARCHAR(100) NOT NULL, caption VARCHAR(150) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
-    $pdo->exec('CREATE TABLE IF NOT EXISTS wishes (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, message VARCHAR(600) NOT NULL, approved TINYINT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS wishes (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, message VARCHAR(600) NOT NULL, approved TINYINT NOT NULL DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4');
     $pdo->exec("CREATE TABLE IF NOT EXISTS rsvps (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, phone VARCHAR(20) NOT NULL DEFAULT '', attending TINYINT NOT NULL, guests INT NOT NULL DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+    // Saved YouTube songs; the one in the song_link setting is the one that plays
+    if (!$pdo->query("SHOW TABLES LIKE 'songs'")->fetch()) {
+        $pdo->exec("CREATE TABLE songs (id INT AUTO_INCREMENT PRIMARY KEY, video VARCHAR(11) NOT NULL UNIQUE, link VARCHAR(600) NOT NULL, title VARCHAR(200) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+        $current = $pdo->query("SELECT value FROM settings WHERE name = 'song_link'")->fetchColumn();
+        if ($current && ($found = song_embed($current))) $pdo->prepare('INSERT INTO songs (video, link, title) VALUES (?, ?, ?)')->execute([$found[0], $current, youtube_title($current)]);
+        $pdo->exec('ALTER TABLE wishes ALTER approved SET DEFAULT 1'); // wishes show at once; admin can hide them
+    }
     if (!$pdo->query("SHOW COLUMNS FROM photos LIKE 'hidden'")->fetch()) $pdo->exec('ALTER TABLE photos ADD hidden TINYINT NOT NULL DEFAULT 0');
     if (!$pdo->query("SHOW COLUMNS FROM photos LIKE 'position'")->fetch()) {
         $pdo->exec('ALTER TABLE photos ADD position INT NOT NULL DEFAULT 0');
@@ -206,6 +213,15 @@ function song_embed(string $link): ?array
 {
     if (!preg_match('~^https://(?:(?:www\.|m\.|music\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})(?![\w-])~', $link, $m)) return null;
     return [$m[1], preg_match('/[?&](?:t|start)=(\d+)/', $link, $t) ? (int) $t[1] : 0];
+}
+
+/** A YouTube video's title, or '' if YouTube cannot be reached. */
+function youtube_title(string $link): string
+{
+    $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true, 'header' => "User-Agent: Mozilla/5.0\r\n"]]);
+    $json = @file_get_contents('https://www.youtube.com/oembed?format=json&url=' . rawurlencode($link), false, $ctx);
+    $data = $json ? json_decode($json, true) : null;
+    return is_array($data) ? mb_substr(trim((string) ($data['title'] ?? '')), 0, 200) : '';
 }
 
 /** Latitude,longitude found in coordinates or a long Google Maps URL, else ''. */

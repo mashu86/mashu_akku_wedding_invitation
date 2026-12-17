@@ -110,10 +110,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             back('Online song selected.');
         case 'song_link':
             $link = trim((string) ($_POST['link'] ?? ''));
-            if (strlen($link) > 600 || !song_embed($link)) back('Please paste a YouTube link. Instagram does not let a website start its songs; find the same song on YouTube.');
+            if (strlen($link) > 600 || !($found = song_embed($link))) back('Please paste a YouTube link. Instagram does not let a website start its songs; find the same song on YouTube.');
+            $q = db()->prepare('SELECT link FROM songs WHERE video = ?');
+            $q->execute([$found[0]]);
+            if ($saved = $q->fetchColumn()) {
+                // Already in the list: not saved twice, just selected
+                save_setting('song_link', $saved);
+                save_setting('song', 'link');
+                back('This song is already in your list. It is now selected.');
+            }
+            db()->prepare('INSERT INTO songs (video, link, title) VALUES (?, ?, ?)')->execute([$found[0], $link, youtube_title($link)]);
             save_setting('song_link', $link);
             save_setting('song', 'link');
-            back('Song link selected.');
+            back('Song saved to your list and selected.');
+        case 'select_song':
+            $q = db()->prepare('SELECT link FROM songs WHERE id = ?');
+            $q->execute([$id]);
+            if (!($link = $q->fetchColumn())) back('That song is no longer in the list.');
+            save_setting('song_link', $link);
+            save_setting('song', 'link');
+            back('Song selected.');
+        case 'delete_song':
+            $q = db()->prepare('SELECT link FROM songs WHERE id = ?');
+            $q->execute([$id]);
+            $link = (string) $q->fetchColumn();
+            db()->prepare('DELETE FROM songs WHERE id = ?')->execute([$id]);
+            if ($link !== '' && settings()['song_link'] === $link) {
+                // The playing song was deleted: fall back to the built-in tune
+                save_setting('song_link', '');
+                if (settings()['song'] === 'link') save_setting('song', 'nikah');
+                back('Song deleted. The built-in Nikah tune plays now.');
+            }
+            back('Song deleted.');
         case 'photos':
             $added = $failed = 0;
             foreach ($_FILES['photos']['tmp_name'] ?? [] as $tmp) {
@@ -183,6 +211,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'toggle_wish':
             db()->prepare('UPDATE wishes SET approved = 1 - approved WHERE id = ?')->execute([$id]);
             back('Wish updated.');
+        case 'edit_wish':
+            $name = mb_substr(trim((string) ($_POST['name'] ?? '')), 0, 80);
+            $message = mb_substr(trim((string) ($_POST['message'] ?? '')), 0, 600);
+            if ($name === '' || $message === '') back('Name and wish cannot be empty.');
+            db()->prepare('UPDATE wishes SET name = ?, message = ? WHERE id = ?')->execute([$name, $message, $id]);
+            back('Wish saved.');
         case 'delete_wish':
             db()->prepare('DELETE FROM wishes WHERE id = ?')->execute([$id]);
             back('Wish deleted.');
@@ -283,7 +317,7 @@ document.querySelectorAll('input[type=password]').forEach((input) => {
     <div class="stat"><span>Guests coming</span><b><?= $coming ?></b></div>
     <div class="stat"><span>Replies</span><b><?= count($rsvps) ?></b></div>
     <div class="stat"><span>Not coming</span><b><?= $declined ?></b></div>
-    <div class="stat"><span>Wishes to review</span><b><?= $pending ?></b></div>
+    <div class="stat"><span>Hidden wishes</span><b><?= $pending ?></b></div>
     <div class="stat"><span>Photos</span><b><?= count($photos) ?></b></div>
   </div>
   <div class="card">
@@ -464,17 +498,29 @@ $picture = function (string $key, string $title, string $hint, string $demo = ''
     <h2>Trending song from a YouTube link</h2>
     <p class="hint">Find the song, press Share, copy the link and paste it here. It plays in the background when the envelope opens, and no player is shown. Add &amp;t=45 to the link to start at 45 seconds. If YouTube does not play on a guest's phone, the built-in Nikah tune plays instead. For an Instagram song, look up the same song on YouTube.</p>
     <p class="chips"><a class="small-link" href="https://www.youtube.com/results?search_query=trending+nikah+song" target="_blank" rel="noopener">Find on YouTube</a></p>
-    <?php if ($s['song_link']): ?>
-    <div class="song<?= $song === 'link' ? ' on' : '' ?>">
-      <div><strong><a href="<?= e($s['song_link']) ?>" target="_blank" rel="noopener"><?= e($s['song_link']) ?></a></strong></div>
-      <form method="post"><?= $hidden('song_link') ?><input type="hidden" name="link" value="<?= e($s['song_link']) ?>"><button class="small"><?= $song === 'link' ? 'Selected' : 'Select' ?></button></form>
-    </div>
-    <?php endif ?>
     <form method="post" class="stack">
       <?= $hidden('song_link') ?>
       <label>YouTube link<input type="url" name="link" placeholder="https://" required></label>
-      <button class="btn">Use this song</button>
+      <button class="btn">Save and play this song</button>
     </form>
+    <?php $songs = db()->query('SELECT * FROM songs ORDER BY id DESC')->fetchAll(); ?>
+    <?php if ($songs): ?>
+    <h3 class="list-title">Your saved songs <span class="hint">Tick one to play it on the invitation.</span></h3>
+    <div class="song-list">
+      <?php foreach ($songs as $row): $on = $song === 'link' && $s['song_link'] === $row['link']; $at = song_embed($row['link'])[1] ?? 0; ?>
+      <div class="saved-song<?= $on ? ' on' : '' ?>">
+        <form method="post" class="tick-form"><?= $hidden('select_song', (int) $row['id']) ?><button class="tick" title="<?= $on ? 'Playing on the invitation' : 'Play this song' ?>" aria-label="<?= $on ? 'Selected' : 'Select this song' ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>"<?= $on ? ' disabled' : '' ?>>&#10003;</button></form>
+        <img src="https://i.ytimg.com/vi/<?= e($row['video']) ?>/mqdefault.jpg" alt="" loading="lazy">
+        <div class="about">
+          <strong><?= e($row['title'] ?: 'YouTube song') ?></strong>
+          <a href="<?= e($row['link']) ?>" target="_blank" rel="noopener">Open on YouTube</a><?= $at ? ' · starts at ' . floor($at / 60) . ':' . str_pad((string) ($at % 60), 2, '0', STR_PAD_LEFT) : '' ?>
+          <?php if ($on): ?><span class="tag ok">Playing on the invitation</span><?php endif ?>
+        </div>
+        <?= $button('delete_song', (int) $row['id'], 'Delete') ?>
+      </div>
+      <?php endforeach ?>
+    </div>
+    <?php endif ?>
   </div>
   <div class="card stack">
     <h2>Search free music online</h2>
@@ -502,13 +548,14 @@ $picture = function (string $key, string $title, string $hint, string $demo = ''
 </div>
 
 <div class="panel" id="wishes">
-  <div class="top"><h1>Wishes</h1><span class="hint">A wish appears on the site only after you press Show.</span></div>
+  <div class="top"><h1>Wishes</h1><span class="hint">New wishes show on the invitation at once, newest first. Hide any you do not want shown.</span></div>
   <div class="card table">
     <?php if ($wishes): ?>
     <table>
       <tr><th>Wish</th><th>Status</th><th></th></tr>
       <?php foreach ($wishes as $w): ?>
-      <tr><td><strong><?= e($w['name']) ?></strong><br><?= nl2br(e($w['message'])) ?></td><td><span class="tag<?= $w['approved'] ? ' ok' : '' ?>"><?= $w['approved'] ? 'Visible' : 'Hidden' ?></span></td><td><?= $button('toggle_wish', (int) $w['id'], $w['approved'] ? 'Hide' : 'Show', false) ?> <?= $button('delete_wish', (int) $w['id'], 'Delete') ?></td></tr>
+      <tr><td><strong><?= e($w['name']) ?></strong><br><?= nl2br(e($w['message'])) ?>
+        <details class="edit-wish"><summary>Edit</summary><form method="post" class="stack"><?= $hidden('edit_wish', (int) $w['id']) ?><label>Name<input name="name" maxlength="80" required value="<?= e($w['name']) ?>"></label><label>Wish<textarea name="message" rows="3" maxlength="600" required><?= e($w['message']) ?></textarea></label><button class="small">Save</button></form></details></td><td><span class="tag<?= $w['approved'] ? ' ok' : '' ?>"><?= $w['approved'] ? 'Visible' : 'Hidden' ?></span><br><small class="hint"><?= e(date('j M, g:i A', strtotime($w['created_at']))) ?></small></td><td><?= $button('toggle_wish', (int) $w['id'], $w['approved'] ? 'Hide' : 'Show', false) ?> <?= $button('delete_wish', (int) $w['id'], 'Delete') ?></td></tr>
       <?php endforeach ?>
     </table>
     <?php else: ?><p class="empty">No wishes yet.</p><?php endif ?>
