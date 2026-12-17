@@ -15,6 +15,10 @@ $mapPoint = map_point($s['map_point']) ?: map_point($s['map_link']);
 // Venue map design; ?map_theme= shows another design, for the admin's Preview links
 $mapTheme = $_GET['map_theme'] ?? $s['map_theme'];
 if (!isset(MAP_THEMES[$mapTheme])) $mapTheme = 'royal';
+// Google Maps: the venue pin, and turn-by-turn directions (these open the Maps app on phones)
+$where = rawurlencode($mapPoint ? str_replace(' ', '', $mapPoint) : ($s['map_place'] ?: $s['venue_name'] . ', ' . $s['venue_address']));
+$googleMap = 'https://www.google.com/maps/search/?api=1&query=' . $where;
+$googleRoute = 'https://www.google.com/maps/dir/?api=1&destination=' . $where;
 $schedule = schedule_items($s['schedule']);
 $v = fn(string $f) => e($f) . '?v=' . (int) @filemtime(__DIR__ . '/' . $f);
 $picture = fn(string $key, string $demo) => $s[$key] ? 'uploads/' . $s[$key] : $demo;
@@ -249,7 +253,10 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
       <p class="address"><?= detail($s, 'venue_address') ?></p>
       <?php if ($mapPoint): ?><div class="map-box" id="venueMap" data-point="<?= e($mapPoint) ?>" role="img" aria-label="Map of <?= e($s['venue_name']) ?>"><?php if ($mapTheme === 'vintage'): ?><svg class="compass" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/><circle cx="30" cy="30" r="21"/><path d="M30 5l5 25-5 25-5-25Z"/><path class="half" d="M30 5l5 25h-10Z"/><path d="M5 30l25-4 25 4-25 4Z"/><text x="30" y="15">N</text></svg><?php endif ?></div>
       <?php else: ?><div class="map-box"><iframe title="Venue map" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="<?= e($mapSrc) ?>"></iframe></div><?php endif ?>
-      <a class="btn" href="<?= e($mapLink) ?>" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
+      <div class="map-actions">
+        <a class="btn" href="<?= e($googleMap) ?>" target="_blank" rel="noopener" data-i18n="openMaps">Open Google Maps</a>
+        <a class="btn line" href="<?= e($googleRoute) ?>" target="_blank" rel="noopener" data-i18n="directions">Get directions</a>
+      </div>
     </div>
   </section>
 
