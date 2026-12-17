@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         back('Password created.');
     }
     if ($action === 'login') {
-        $ok = ADMIN_PASSWORD !== '' ? hash_equals(ADMIN_PASSWORD, $password) : password_verify($password, $hash);
+        $ok = $hash !== '' ? password_verify($password, $hash) : ADMIN_PASSWORD !== '' && hash_equals(ADMIN_PASSWORD, $password);
         if (!$ok) { sleep(2); back('Wrong password.'); }
         session_regenerate_id(true);
         $_SESSION['admin'] = true;
@@ -148,6 +148,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             save_setting('music', '');
             if (settings()['song'] === 'file') save_setting('song', 'nikah');
             back('Uploaded song removed.');
+        case 'change_password':
+            $current = (string) ($_POST['current'] ?? '');
+            $ok = $hash !== '' ? password_verify($current, $hash) : ADMIN_PASSWORD !== '' && hash_equals(ADMIN_PASSWORD, $current);
+            if (!$ok) { sleep(2); back('Current password is wrong.'); }
+            $new = (string) ($_POST['new'] ?? '');
+            if (mb_strlen($new) < 8) back('New password needs at least 8 characters.');
+            if ($new !== (string) ($_POST['repeat'] ?? '')) back('The two new passwords are not the same.');
+            save_setting('admin_hash', password_hash($new, PASSWORD_DEFAULT));
+            back('Password changed. It is saved encrypted in the database.');
+        case 'toggle_photo':
+            db()->prepare('UPDATE photos SET hidden = 1 - hidden WHERE id = ?')->execute([$id]);
+            back('Photo updated.');
         case 'delete_photo':
             $q = db()->prepare('SELECT file FROM photos WHERE id = ?');
             $q->execute([$id]);
@@ -212,6 +224,25 @@ if ($logged) {
   </form>
   <?php endif ?>
 </div>
+<script>
+document.querySelectorAll('input[type=password]').forEach((input) => {
+  const box = document.createElement('span');
+  box.className = 'pass';
+  input.replaceWith(box);
+  const eye = Object.assign(document.createElement('button'), { type: 'button', className: 'eye', title: 'Show password' });
+  eye.setAttribute('aria-label', 'Show password');
+  eye.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+  eye.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    eye.classList.toggle('on', show);
+    eye.title = show ? 'Hide password' : 'Show password';
+    eye.setAttribute('aria-label', eye.title);
+    input.focus();
+  });
+  box.append(input, eye);
+});
+</script>
 </body>
 <?php else: ?>
 <body>
@@ -246,6 +277,15 @@ if ($logged) {
     <p><?= e($s['wedding_date'] ? date('l, j F Y', strtotime($s['wedding_date'])) : 'Date not set') ?><?= $s['wedding_time'] ? ' · ' . e(date('g:i A', strtotime($s['wedding_time']))) : '' ?></p>
     <p class="hint"><?= e($s['venue_name']) ?>, <?= e($s['venue_address']) ?></p>
   </div>
+  <form method="post" class="card stack password-card">
+    <h2>Change password</h2>
+    <?= $hidden('change_password') ?>
+    <label>Current password<input type="password" name="current" required autocomplete="current-password"></label>
+    <label>New password (8+ characters)<input type="password" name="new" minlength="8" required autocomplete="new-password"></label>
+    <label>New password again<input type="password" name="repeat" minlength="8" required autocomplete="new-password"></label>
+    <p class="hint">Saved encrypted in the database. After this, the password in config.live.php is no longer used.</p>
+    <button class="btn">Change password</button>
+  </form>
 </div>
 
 <div class="panel" id="details">
@@ -290,7 +330,7 @@ if ($logged) {
   </form>
   <div class="gallery">
     <?php foreach ($photos as $p): ?>
-    <figure><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy"><figcaption><span><?= e($p['caption']) ?></span><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
+    <figure<?= $p['hidden'] ? ' class="is-hidden"' : '' ?>><img src="../uploads/<?= e($p['file']) ?>" alt="" loading="lazy"><?php if ($p['hidden']): ?><span class="tag">Hidden</span><?php endif ?><figcaption><span><?= e($p['caption']) ?></span><?= $button('toggle_photo', (int) $p['id'], $p['hidden'] ? 'Show' : 'Hide', false) ?><?= $button('delete_photo', (int) $p['id'], 'Delete') ?></figcaption></figure>
     <?php endforeach ?>
   </div>
   <?php if (!$photos): ?><p class="empty">No photos yet.</p><?php endif ?>
@@ -478,6 +518,25 @@ async function search() {
 }
 document.getElementById('search').addEventListener('submit', (ev) => { ev.preventDefault(); search(); });
 document.querySelectorAll('[data-query]').forEach((b) => b.addEventListener('click', () => { query.value = b.dataset.query; search(); }));
+</script>
+<script>
+document.querySelectorAll('input[type=password]').forEach((input) => {
+  const box = document.createElement('span');
+  box.className = 'pass';
+  input.replaceWith(box);
+  const eye = Object.assign(document.createElement('button'), { type: 'button', className: 'eye', title: 'Show password' });
+  eye.setAttribute('aria-label', 'Show password');
+  eye.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+  eye.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    eye.classList.toggle('on', show);
+    eye.title = show ? 'Hide password' : 'Show password';
+    eye.setAttribute('aria-label', eye.title);
+    input.focus();
+  });
+  box.append(input, eye);
+});
 </script>
 </body>
 <?php endif ?>

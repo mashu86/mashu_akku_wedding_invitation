@@ -91,3 +91,19 @@ audio{max-width:100%;height:36px}
 
 .small-link{display:inline-block;padding:8px 12px;border-radius:8px;background:#f3eef0;font-size:12px;font-weight:600;text-decoration:none}
 .song a{overflow-wrap:anywhere}
+
+/* Password box with an eye button */
+.pass{position:relative;display:block}
+.pass input{padding-right:44px!important}
+.eye{position:absolute;right:4px;bottom:4px;width:36px;height:34px;border:0;border-radius:6px;background:none;color:#8a7d80;cursor:pointer;display:grid;place-items:center}
+.eye:hover{background:#f3eef0;color:var(--red)}
+.eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eye.on .slash{display:none}
+.password-card{max-width:460px}
+/* Hidden gallery photos */
+.gallery figure{position:relative}
+.gallery figure.is-hidden img{opacity:.35;filter:grayscale(1)}
+.gallery figure .tag{position:absolute;top:8px;left:8px}
+.gallery figcaption form+form{margin-left:-2px}
+
+.gallery figcaption>span{flex:1;min-width:0}
