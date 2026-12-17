@@ -32,6 +32,14 @@ $timeline = function (array $items): void { ?>
     </ol>
 <?php };
 
+// Link preview for WhatsApp and other apps: needs full addresses
+$base = (($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http')
+    . '://' . $_SERVER['HTTP_HOST'] . str_replace('%2F', '/', rawurlencode(rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\'))) . '/';
+$pageUrl = $base . PAGE_NAME;
+$share = share_image($s['hero_photo'] ? 'uploads/' . $s['hero_photo'] : 'assets/demo/couple.jpg');
+$shareTitle = $couple . ' Wedding Invitation';
+$shareText = 'You are invited to our wedding' . ($day ? ' · ' . $dateText : '');
+
 // Which song plays
 $song = $s['song'] ?: ($s['music'] ? 'file' : 'nikah');
 $audioSrc = '';
@@ -45,10 +53,26 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title><?= e($couple) ?> — Wedding Invitation</title>
-<meta name="description" content="Wedding invitation of <?= e($couple) ?> — <?= e($dateText) ?>">
-<meta property="og:title" content="<?= e($couple) ?> — Wedding Invitation">
-<meta property="og:description" content="<?= e($dateText) ?>">
+<title><?= e($shareTitle) ?></title>
+<meta name="description" content="<?= e($shareText) ?>">
+<link rel="canonical" href="<?= e($pageUrl) ?>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="<?= e($shareTitle) ?>">
+<meta property="og:url" content="<?= e($pageUrl) ?>">
+<meta property="og:title" content="<?= e($shareTitle) ?>">
+<meta property="og:description" content="<?= e($shareText) ?>">
+<?php if ($share): ?>
+<meta property="og:image" content="<?= e($base . $share) ?>">
+<meta property="og:image:secure_url" content="<?= e($base . $share) ?>">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="<?= e($couple) ?>">
+<meta name="twitter:image" content="<?= e($base . $share) ?>">
+<?php endif ?>
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="<?= e($shareTitle) ?>">
+<meta name="twitter:description" content="<?= e($shareText) ?>">
 <meta name="theme-color" content="#150206">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri&family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Great+Vibes&family=Imperial+Script&family=Noto+Serif+Malayalam:wght@400;600&family=Noto+Serif+Kannada:wght@400;600&display=swap" rel="stylesheet">

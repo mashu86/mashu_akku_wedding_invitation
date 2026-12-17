@@ -61,6 +61,46 @@ const TRANSLATED = [
 ];
 
 /** Pictures that can be replaced from the admin page. */
+// Address of the invitation page; .htaccess sends the site's root here
+const PAGE_NAME = 'wedding_invitation_akarsha_mahshook';
+
+/**
+ * A 1200x630 JPEG of the main photo for link previews, under 300 KB so WhatsApp shows it.
+ * Made again whenever the main photo changes. Returns its path, or '' if it cannot be made.
+ */
+function share_image(string $source): string
+{
+    $out = 'uploads/share.jpg';
+    $src = __DIR__ . '/' . $source;
+    $dst = __DIR__ . '/' . $out;
+    if (!is_file($src)) return '';
+    if (is_file($dst) && filemtime($dst) >= filemtime($src) && filesize($dst) > 0) return $out . '?v=' . filemtime($dst);
+    if (!function_exists('imagecreatefromstring') || !($img = @imagecreatefromstring((string) file_get_contents($src)))) return '';
+    [$w, $h] = [imagesx($img), imagesy($img)];
+    $card = imagecreatetruecolor(1200, 630);
+    // Background: the same photo filling the card, blurred and tinted wine red
+    $scale = max(1200 / $w, 630 / $h);
+    [$cw, $ch] = [(int) round(1200 / $scale), (int) round(630 / $scale)];
+    $small = imagecreatetruecolor(300, 158);
+    imagecopyresampled($small, $img, 0, 0, (int) (($w - $cw) / 2), (int) (($h - $ch) / 2), 300, 158, $cw, $ch);
+    for ($i = 0; $i < 40; $i++) imagefilter($small, IMG_FILTER_GAUSSIAN_BLUR);
+    imagecopyresampled($card, $small, 0, 0, 0, 0, 1200, 630, 300, 158);
+    imagefilledrectangle($card, 0, 0, 1199, 629, imagecolorallocatealpha($card, 40, 2, 10, 40));
+    // Front: the whole photo, fitted to the card's height, in a thin gold frame
+    $fit = min(570 / $h, 1100 / $w);
+    [$fw, $fh] = [(int) round($w * $fit), (int) round($h * $fit)];
+    [$fx, $fy] = [(int) ((1200 - $fw) / 2), (int) ((630 - $fh) / 2)];
+    imagefilledrectangle($card, $fx - 4, $fy - 4, $fx + $fw + 3, $fy + $fh + 3, imagecolorallocate($card, 212, 168, 87));
+    imagecopyresampled($card, $img, $fx, $fy, 0, 0, $fw, $fh, $w, $h);
+    $ok = false;
+    foreach ([82, 72, 62] as $q) {
+        if (!($ok = @imagejpeg($card, $dst, $q))) break;
+        clearstatcache(true, $dst);
+        if (filesize($dst) < 300000) break;
+    }
+    return $ok ? $out . '?v=' . filemtime($dst) : '';
+}
+
 const PICTURES = ['hero_photo', 'story_photo', 'schedule_photo', 'seal_photo', 'seal_left_photo', 'seal_right_photo', 'groom_photo', 'bride_photo', 'venue_photo'];
 
 function db(): PDO
