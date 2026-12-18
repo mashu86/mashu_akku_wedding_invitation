@@ -139,8 +139,8 @@ function peekLater() {
   setTimeout(() => {
     ['wheel', 'touchstart', 'keydown'].forEach((t) => removeEventListener(t, stop));
     if (moved || scrollY > 10) return;
-    scrollTo({ top: Math.round(innerHeight * 0.22), behavior: 'smooth' });
-    setTimeout(() => scrollTo({ top: 0, behavior: 'smooth' }), 900);
+    scrollTo({ top: Math.round(innerHeight * 0.5), behavior: 'smooth' });
+    setTimeout(() => scrollTo({ top: 0, behavior: 'smooth' }), 1400);
   }, 4000);
 }
 // Nobody tapped for 5 seconds: open by itself
