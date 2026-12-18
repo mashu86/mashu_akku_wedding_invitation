@@ -436,12 +436,9 @@ footer .sign{font-size:clamp(2rem,11vw,3.2rem);margin-bottom:22px}
 /* Hero date: a little more light */
 .hero .hero-date,.hero.with-photo .hero-date{color:#f6dc9c;font-size:.82rem;font-weight:600;border-block-color:#e3bf7866;text-shadow:0 0 14px #e3bf7866,0 1px 8px #000;background:linear-gradient(90deg,transparent,#e3bf7814 30%,#e3bf7814 70%,transparent)}
 
-/* Gate: a gold ribbon tag under the heart says where to tap */
-.seal-tag{position:absolute;z-index:7;left:50%;translate:-50% 0;top:calc(58% + var(--w) * .115);pointer-events:none;transform-origin:50% -14px;animation:tagSway 2.6s ease-in-out infinite}
-.seal-tag::before{content:"";position:absolute;left:50%;top:-14px;width:2px;height:16px;margin-left:-1px;background:linear-gradient(#e3bf78,#a57830)}
-.seal-tag span{display:block;padding:7px 20px 7px;white-space:nowrap;font:700 calc(var(--w) * .036)/1 Cinzel,serif;letter-spacing:.18em;text-transform:uppercase;color:#3a0610;background:linear-gradient(110deg,#a57830,#f6e2ad 45%,#c99a4c 70%,#a57830);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);filter:drop-shadow(0 4px 6px #000a);box-shadow:inset 0 0 0 1px #fff3}
-@keyframes tagSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-#gate.join .seal-tag{opacity:0;animation:none;transition:opacity .3s}
-.open-btn{padding:16px 36px;border:0;background:linear-gradient(110deg,#a57830,#f3dca6,#a57830);color:#2b0309;font-size:.8rem;font-weight:700;letter-spacing:.16em;box-shadow:0 0 0 0 #f3dca680,0 10px 26px #000a;animation:btnPulse 2s ease-out infinite}
-@keyframes btnPulse{0%{box-shadow:0 0 0 0 #f3dca680,0 10px 26px #000a}70%,100%{box-shadow:0 0 0 16px #f3dca600,0 10px 26px #000a}}
-@media (prefers-reduced-motion:reduce){.seal-tag,.open-btn{animation:none}}
+/* Gate: a tap anywhere opens it; a softly glowing line says so */
+#gate{cursor:pointer}
+.open-btn{padding:14px 10px;border:0;background:none;box-shadow:none;color:#f6dc9c;font-size:.82rem;font-weight:700;letter-spacing:.2em;text-shadow:0 0 10px #e3bf7899,0 0 22px #e3bf7855;animation:tapGlow 1.8s ease-in-out infinite}
+.open-btn::after{display:none}
+@keyframes tapGlow{0%,100%{opacity:.55;text-shadow:0 0 6px #e3bf7855}50%{opacity:1;text-shadow:0 0 12px #f6dc9ccc,0 0 26px #e3bf7888}}
+@media (prefers-reduced-motion:reduce){.open-btn{animation:none}}

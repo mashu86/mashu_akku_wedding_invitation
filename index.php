@@ -128,9 +128,8 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
       <?php else: ?><span class="seal-mono"><?= e($bi) ?><i>&amp;</i><?= e($gi) ?></span><?php endif ?>
     </button>
     <?php endif ?>
-    <span class="seal-tag" aria-hidden="true"><span>Tap to open</span></span>
   </div>
-  <button id="openBtn" class="open-btn" type="button" data-i18n="tapOpen">&#9993;&nbsp; Tap to open</button>
+  <button id="openBtn" class="open-btn" type="button" data-i18n="tapOpen">&#10022;&nbsp; Tap anywhere to open &nbsp;&#10022;</button>
 </div>
 
 <canvas id="petals" aria-hidden="true"></canvas>
