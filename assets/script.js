@@ -129,16 +129,17 @@ $('.scroll-cue')?.addEventListener('click', (e) => {
   e.preventDefault();
   $('#invite').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 });
-// Once, if the guest stays on the cover for 4 seconds: the page dips a little and comes back
+// Once, if the guest is still on the cover after 4 seconds (changing the language does not count): the page moves a little down
 function peekLater() {
   if (calm) return;
   let moved = false;
-  const stop = () => { moved = true; };
-  ['wheel', 'touchstart', 'keydown'].forEach((t) => addEventListener(t, stop, { once: true, passive: true }));
+  const lang = languageSelect?.closest('.language-control') || languageSelect;
+  const stop = (e) => { if (!(lang && lang.contains(e.target))) moved = true; };
+  ['wheel', 'touchstart', 'keydown'].forEach((t) => addEventListener(t, stop, { passive: true }));
   setTimeout(() => {
+    ['wheel', 'touchstart', 'keydown'].forEach((t) => removeEventListener(t, stop));
     if (moved || scrollY > 10) return;
     scrollTo({ top: Math.round(innerHeight * 0.22), behavior: 'smooth' });
-    setTimeout(() => { if (!moved) scrollTo({ top: 0, behavior: 'smooth' }); }, 900);
   }, 4000);
 }
 // Nobody tapped for 5 seconds: open by itself
