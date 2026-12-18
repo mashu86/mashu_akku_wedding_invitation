@@ -128,8 +128,11 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
       <?php else: ?><span class="seal-mono"><?= e($bi) ?><i>&amp;</i><?= e($gi) ?></span><?php endif ?>
     </button>
     <?php endif ?>
+    <span class="tap-ring" aria-hidden="true"></span>
+    <svg class="tap-hand" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6c3 0 5 2 5 5v17l2-1c3-1 6 0 7 2l1 1 2-1c3-1 6 0 7 3l2-1c3-1 6 1 6 4v12c0 9-6 16-15 16h-5c-5 0-9-2-12-6L11 42c-2-3-1-6 1-7 3-2 6-1 8 1l-3-3V11c0-3 2-5 5-5Z"/></svg>
   </div>
   <button id="openBtn" class="open-btn" type="button" data-i18n="tapOpen">&#9993;&nbsp; Tap to open</button>
+  <p class="tap-hint" data-i18n="tapHint">Tap the heart to open your invitation</p>
 </div>
 
 <canvas id="petals" aria-hidden="true"></canvas>
