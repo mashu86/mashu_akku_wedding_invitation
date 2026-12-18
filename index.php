@@ -151,7 +151,7 @@ if ($song === 'online' && str_starts($s['song_url'], 'https://')) $audioSrc = $s
 
   </h1>
   <p class="hero-date rise" style="--d:1.2s"><?= e($day ? date('l · jS F Y', $day) : $dateText) ?></p>
-  <a href="#invite" class="scroll-cue" data-i18n="scroll">Scroll</a>
+  <a href="#invite" class="scroll-cue" aria-label="Scroll down"><b data-i18n="scroll">Scroll down</b><span class="chev" aria-hidden="true"><i></i><i></i><i></i></span></a>
 </header>
 
 <main>
