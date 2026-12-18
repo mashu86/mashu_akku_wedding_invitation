@@ -299,8 +299,8 @@ h2 [lang=ml],h2 [lang=kn]{font-size:.58em;line-height:1.6;display:inline-block}
 .seal.love .seal-mono{position:relative;margin-top:-9%;font-size:calc(var(--w) * .056);white-space:nowrap}
 .seal.love .seal-mono i{margin:0 2px;font-size:.85em}
 #gate.join .envelope{animation:none}
-#gate.join .half.left{transform:translateX(calc(var(--w) * .29))}
-#gate.join .half.right{transform:translateX(calc(var(--w) * -.29))}
+#gate.join .half.left{transform:translateX(calc(var(--w) * .29 + .6px))}
+#gate.join .half.right{transform:translateX(calc(var(--w) * -.29 - .6px))}
 #gate.join .seal.love{animation:none;transform:translateY(calc(var(--w) * .145)) scale(.45)}
 #gate.join .envelope::after{content:"";position:absolute;z-index:4;left:50%;top:58%;width:calc(var(--w) * .5);height:calc(var(--w) * .5);margin:calc(var(--w) * -.25);border-radius:50%;background:radial-gradient(circle,#ffe4a366,#d4a85722 45%,transparent 66%);animation:glow 1.4s 1.5s both}
 /* Join: a point of light runs up both borders and meets at the top, then the rim glows */
@@ -442,3 +442,7 @@ footer .sign{font-size:clamp(2rem,11vw,3.2rem);margin-bottom:22px}
 .open-btn::after{display:none}
 @keyframes tapGlow{0%,100%{opacity:.55;text-shadow:0 0 6px #e3bf7855}50%{opacity:1;text-shadow:0 0 12px #f6dc9ccc,0 0 26px #e3bf7888}}
 @media (prefers-reduced-motion:reduce){.open-btn{animation:none}}
+
+/* Childhood halves: no line down the middle once they join */
+.envelope .half .rim-mid{fill:none;stroke:#e3bf78;stroke-width:2.5;transition:opacity .35s 1s}
+#gate.join .half .rim-mid{opacity:0}
