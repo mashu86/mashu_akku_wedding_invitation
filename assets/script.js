@@ -51,7 +51,7 @@ function youtubeMusic(el) {
     async play() {
       wanted = true;
       if (useTune) return tune.play();
-      if (ready) player.playVideo();
+      if (ready) { player.unMute(); player.setVolume(100); player.playVideo(); }
       expect(9000);
       // Phones allow sound only from a tap, so unlock the spare tune during this one
       if (!primed) { primed = true; await tune.play(); if (!useTune) tune.pause(); }
@@ -70,13 +70,14 @@ function youtubeMusic(el) {
       videoId: el.dataset.video,
       playerVars: { playsinline: 1, rel: 0, controls: 0, start },
       events: {
-        onReady() { ready = true; if (wanted) player.playVideo(); },
+        onReady() { ready = true; player.unMute(); player.setVolume(100); if (wanted) player.playVideo(); },
         onError: fallBack,
         onStateChange({ data }) {
           if (useTune || data === YT.PlayerState.BUFFERING) return;
           if (data === YT.PlayerState.ENDED) { player.seekTo(start); player.playVideo(); return; }
           report(data !== YT.PlayerState.PLAYING);
-          if (data === YT.PlayerState.PLAYING) clearTimeout(giveUp);
+          // YouTube may start a song silently when it begins without a tap: never leave it muted
+          if (data === YT.PlayerState.PLAYING) { clearTimeout(giveUp); if (player.isMuted()) player.unMute(); }
           else if (wanted) expect(9000);
         },
       },
