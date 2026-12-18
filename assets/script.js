@@ -89,13 +89,23 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The invitation always begins at the top, even after a reload halfway down
 history.scrollRestoration = 'manual';
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
-function openInvitation() {
+function openInvitation(auto) {
   if (gate.classList.contains('join')) return;
+  clearTimeout(autoOpen);
   gate.classList.add('join');
+  if (auto === true) {
+    // Opened by itself: phones only allow sound after a tap, so the song starts at the guest's first touch
+    // (a first tap on the music button starts it through that button instead)
+    const startSong = (e) => {
+      ['pointerdown', 'keydown'].forEach((t) => removeEventListener(t, startSong, true));
+      if (!e.target.closest?.('#musicBtn') && music.paused) music.play().catch(() => {});
+    };
+    ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, startSong, true));
+  }
   // The two half hearts meet first, then the envelope opens
   const meet = $('.half') ? 2700 : 0;
   $('#openBtn').textContent = 'Opening invitation…';
-  music.play().catch(() => {});
+  if (auto !== true) music.play().catch(() => {});
   const later = (ms, fn) => setTimeout(fn, calm ? 0 : ms + meet);
   later(0, () => gate.classList.add('open'));
   later(1100, () => {
@@ -114,6 +124,8 @@ function openInvitation() {
 }
 // A tap anywhere on the gate opens the invitation
 gate.addEventListener('click', openInvitation);
+// Nobody tapped for 5 seconds: open by itself
+const autoOpen = setTimeout(() => openInvitation(true), 5000);
 
 musicBtn.addEventListener('click', () => music.paused ? music.play() : music.pause());
 const showSound = (on) => {

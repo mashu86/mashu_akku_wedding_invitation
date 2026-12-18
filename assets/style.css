@@ -304,11 +304,11 @@ h2 [lang=ml],h2 [lang=kn]{font-size:.58em;line-height:1.6;display:inline-block}
 #gate.join .seal.love{animation:none;transform:translateY(calc(var(--w) * .145)) scale(.45)}
 #gate.join .envelope::after{content:"";position:absolute;z-index:4;left:50%;top:58%;width:calc(var(--w) * .5);height:calc(var(--w) * .5);margin:calc(var(--w) * -.25);border-radius:50%;background:radial-gradient(circle,#ffe4a366,#d4a85722 45%,transparent 66%);animation:glow 1.4s 1.5s both}
 /* Join: a point of light runs up both borders and meets at the top, then the rim glows */
-.envelope .half .shine{fill:none;stroke:#fffaf0;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:16 120;stroke-dashoffset:16;opacity:0;filter:drop-shadow(0 0 2px #fff3cf) drop-shadow(0 0 5px #f2c66d)}
+.envelope .half .shine{fill:none;stroke:#fffaf0;stroke-width:5.5;stroke-linecap:round;stroke-dasharray:20 120;stroke-dashoffset:20;opacity:0;filter:drop-shadow(0 0 3px #fff3cf) drop-shadow(0 0 8px #f2c66d) drop-shadow(0 0 14px #e3a84a)}
 #gate.join .half .shine{animation:trace 1.1s 1.15s cubic-bezier(.45,0,.25,1) both}
 #gate.join .half .rim{animation:rimglow 1.6s 2s ease-out both}
-@keyframes trace{0%{opacity:0;stroke-dashoffset:16}12%,82%{opacity:1}100%{opacity:0;stroke-dashoffset:-100}}
-@keyframes rimglow{0%{stroke:#e3bf78}35%{stroke:#fff2cc;filter:drop-shadow(0 0 4px #ffe09a) drop-shadow(0 0 9px #d4a857)}100%{stroke:#ecca85;filter:drop-shadow(0 0 2px #d4a85799)}}
+@keyframes trace{0%{opacity:0;stroke-dashoffset:20}12%,82%{opacity:1}100%{opacity:0;stroke-dashoffset:-100}}
+@keyframes rimglow{0%{stroke:#e3bf78}35%{stroke:#fff2cc;stroke-width:4;filter:drop-shadow(0 0 6px #ffe09a) drop-shadow(0 0 14px #d4a857)}100%{stroke:#ecca85;filter:drop-shadow(0 0 2px #d4a85799)}}
 @keyframes glow{from{opacity:0;transform:scale(.3)}50%{opacity:1}to{opacity:.55;transform:scale(1.15)}}
 #gate.open .half,#gate.open .seal.love,#gate.open .envelope::after{opacity:0;animation:none}
 #gate.open .envelope::after{transition:opacity .3s}
