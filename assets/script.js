@@ -96,11 +96,16 @@ function openInvitation(auto) {
   if (auto === true) {
     // Opened by itself: phones only allow sound after a tap, so the song starts at the guest's first touch
     // (a first tap on the music button starts it through that button instead)
+    // Any touch counts: a tap, the end of a swipe, a click or a key
+    const kinds = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
     const startSong = (e) => {
-      ['pointerdown', 'keydown'].forEach((t) => removeEventListener(t, startSong, true));
-      if (!e.target.closest?.('#musicBtn') && music.paused) music.play().catch(() => {});
+      if (e.target.closest?.('#musicBtn')) return kinds.forEach((t) => removeEventListener(t, startSong, true));
+      if (!music.paused) return kinds.forEach((t) => removeEventListener(t, startSong, true));
+      music.play().then(() => { if (!music.paused) kinds.forEach((t) => removeEventListener(t, startSong, true)); }).catch(() => {});
     };
-    ['pointerdown', 'keydown'].forEach((t) => addEventListener(t, startSong, true));
+    kinds.forEach((t) => addEventListener(t, startSong, true));
+    // Already touched the page (say, the language box) before it opened: the browser lets the song start now
+    if (navigator.userActivation?.hasBeenActive) music.play().catch(() => {});
   }
   // The two half hearts meet first, then the envelope opens
   const meet = $('.half') ? 2700 : 0;
