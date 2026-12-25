@@ -257,6 +257,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('DELETE FROM rsvps WHERE id = ?')->execute([$id]);
             back('RSVP deleted.');
 
+        // Event timeline: rows of time + event, stored as "time | event" lines
+        case 'timeline':
+            $key = (string) ($_POST['key'] ?? '');
+            if (!in_array($key, ['schedule', 'reception_schedule'], true)) back('Unknown timeline.');
+            $clean = fn($v) => mb_substr(trim(str_replace(['|', "\r", "\n"], ['/', ' ', ' '], (string) $v)), 0, 120);
+            $times = (array) ($_POST['time'] ?? []);
+            $lines = [];
+            foreach ((array) ($_POST['event'] ?? []) as $i => $event) {
+                $event = $clean($event);
+                $time = $clean($times[$i] ?? '');
+                if ($event !== '') $lines[] = $time === '' ? $event : "$time | $event";
+            }
+            save_setting($key, implode("\n", array_slice($lines, 0, 30)));
+            back(count($lines) . ' event(s) saved.');
+
         // Wedding plan
         case 'plan_save':
             $title = posted('title', 150);
@@ -354,7 +369,7 @@ if ($logged) {
     $money['pending'] = $money['total'] - $money['paid'];
     $money['left'] = $money['in'] - $money['paid'];
     $money['need'] = max(0, $money['pending'] - $money['left']);
-    $tabs = ['dashboard' => ['Dashboard', 0], 'expenses' => ['Wedding expenses', $planCount['todo'] + $planCount['doing']],'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Story & schedule', 0], 'media' => ['Cover & portraits', 0], 'map' => ['Venue map', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
+    $tabs = ['dashboard' => ['Dashboard', 0], 'events' => ['Event map', 0], 'expenses' => ['Wedding expenses', $planCount['todo'] + $planCount['doing']],'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Love story', 0], 'media' => ['Cover & portraits', 0], 'map' => ['Venue & map', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
 }
 ?>
 <!DOCTYPE html>
@@ -492,6 +507,33 @@ $expenseForm = function (array $x = []) use ($hidden) { ?>
   </form>
 <?php };
 ?>
+<div class="panel" id="events">
+  <div class="top"><h1>Event map</h1><span class="hint">Shown on the invitation in this order. The venue address is in <b>Venue &amp; map</b>.</span></div>
+  <?php foreach (['schedule' => ['Event timeline', 'e.g. 4:00 PM', 'e.g. Nikah'], 'reception_schedule' => ['Bride side reception timeline', 'e.g. 4:00 PM', 'e.g. Reception']] as $key => [$title, $timeHint, $eventHint]): ?>
+  <form method="post" class="card timeline-form">
+    <h2><?= $title ?></h2>
+    <?= $hidden('timeline') ?><input type="hidden" name="key" value="<?= $key ?>">
+    <div class="tl-head" aria-hidden="true"><span>Time</span><span>Event</span></div>
+    <div class="tl-rows">
+      <?php foreach ([...schedule_items($s[$key]), ['', '']] as [$time, $event]): ?>
+      <div class="tl-row">
+        <input name="time[]" value="<?= e($time) ?>" maxlength="120" placeholder="<?= $timeHint ?>" aria-label="Time">
+        <input name="event[]" value="<?= e($event) ?>" maxlength="120" placeholder="<?= $eventHint ?>" aria-label="Event">
+        <span class="tl-tools">
+          <button type="button" class="small" data-move="-1" title="Move up" aria-label="Move up">&uarr;</button>
+          <button type="button" class="small" data-move="1" title="Move down" aria-label="Move down">&darr;</button>
+          <button type="button" class="small" data-remove title="Remove" aria-label="Remove">&times;</button>
+        </span>
+      </div>
+      <?php endforeach ?>
+    </div>
+    <p class="hint">An event with an empty name is left out. Leave the time empty if there is none.</p>
+    <div class="row-actions"><button type="button" class="small" data-add>+ Add event</button><button class="btn">Save timeline</button></div>
+  </form>
+  <?php endforeach ?>
+
+</div>
+
 <datalist id="planIdeas"><?php foreach (['Bus / vehicles', 'Stage decoration', 'Hall booking', 'Catering / food', 'Photographer & video', 'Invitation cards', 'Wedding dress', 'Jewellery', 'Makeup', 'Sound & lights', 'Mehendi', 'Gifts', 'Flowers', 'Return gifts'] as $idea): ?><option value="<?= $idea ?>"><?php endforeach ?></datalist>
 
 <div class="panel" id="expenses">
@@ -625,7 +667,24 @@ $expenseForm = function (array $x = []) use ($hidden) { ?>
 </div>
 
 <div class="panel" id="map">
-  <div class="top"><h1>Venue map design</h1></div>
+  <div class="top"><h1>Venue &amp; map</h1></div>
+  <form method="post" class="card">
+    <h2>The venue</h2>
+    <p class="hint">Shown under <b>Find your way / The Venue</b> on the invitation.</p>
+    <?= $hidden('details') ?>
+    <div class="fields">
+      <label class="wide">Venue name<input name="venue_name" value="<?= e($s['venue_name']) ?>"></label>
+      <label class="wide">Venue address<input name="venue_address" value="<?= e($s['venue_address']) ?>"></label>
+      <label class="wide">Venue name in Malayalam<input name="venue_name_ml" value="<?= e($s['venue_name_ml']) ?>"></label>
+      <label class="wide">Venue address in Malayalam<input name="venue_address_ml" value="<?= e($s['venue_address_ml']) ?>"></label>
+      <label class="wide">Venue name in Kannada<input name="venue_name_kn" value="<?= e($s['venue_name_kn']) ?>"></label>
+      <label class="wide">Venue address in Kannada<input name="venue_address_kn" value="<?= e($s['venue_address_kn']) ?>"></label>
+      <label class="wide">Exact location: paste the Google Maps share link, or coordinates like 12.4567, 75.0123<input name="map_link" value="<?= e($s['map_link']) ?>"></label>
+      <label class="wide">Map pin: coordinates like 12.4627, 75.0249 (in Google Maps, press and hold the place to see them)<input name="map_point" value="<?= e($s['map_point']) ?>"></label>
+      <label class="wide">Place name to search on the map (used when there are no coordinates)<input name="map_place" value="<?= e($s['map_place']) ?>"></label>
+    </div>
+    <button class="btn">Save venue</button>
+  </form>
   <?php $point = map_point($s['map_point']) ?: map_point($s['map_link']); $tile = $point ? map_tile($point) : null; ?>
   <form method="post" class="card">
     <?= $hidden('map_theme') ?>
@@ -655,12 +714,12 @@ $expenseForm = function (array $x = []) use ($hidden) { ?>
     <?php
     $groups = [
         'Couple' => ['groom' => 'Groom name', 'bride' => 'Bride name', 'groom_parents' => "Groom's parents", 'bride_parents' => "Bride's parents", 'groom_address' => "Groom's address", 'bride_address' => "Bride's address"],
-        'Date and venue' => ['wedding_date' => 'Wedding date', 'wedding_time' => 'Countdown ends at', 'venue_name' => 'Venue name', 'venue_address' => 'Venue address', 'map_link' => 'Exact location: paste the Google Maps share link, or coordinates like 12.4567, 75.0123', 'map_point' => 'Map pin: coordinates like 12.4627, 75.0249 (in Google Maps, press and hold the place to see them)', 'map_place' => 'Place name to search on the map (used when there are no coordinates)'],
+        'Date (the venue is in Venue & map)' => ['wedding_date' => 'Wedding date', 'wedding_time' => 'Countdown ends at'],
         'Bride side reception (leave the title empty to hide it)' => ['reception_title' => 'Title', 'reception_date' => 'Date', 'reception_place' => 'Place', 'reception_address' => 'Address'],
         'Invitation text' => ['top_line' => 'Top line', 'tagline' => 'Tagline', 'intro' => 'Invitation message', 'letter_note' => 'Line under the date on the letter', 'closing_sign' => 'Closing signature (name ❤ name)', 'closing_text' => 'Closing message', 'closing_note' => 'Closing welcome line'],
     ];
     foreach (['ml' => 'Malayalam', 'kn' => 'Kannada'] as $code => $language) {
-        foreach (TRANSLATED as $key => $label) $groups[$language][$key . '_' . $code] = $label;
+        foreach (array_diff_key(TRANSLATED, array_flip(['venue_name', 'venue_address'])) as $key => $label) $groups[$language][$key . '_' . $code] = $label;
     }
     foreach ($groups as $title => $labels): ?>
     <div class="card">
@@ -724,8 +783,7 @@ $picture = function (string $key, string $title, string $hint, string $demo = ''
     <label>Our love story (leave a blank line between paragraphs, **two stars** make bold text)<textarea name="story_text" rows="12"><?= e($s['story_text']) ?></textarea></label>
     <label>Our love story in Malayalam<textarea name="story_text_ml" rows="8"><?= e($s['story_text_ml']) ?></textarea></label>
     <label>Our love story in Kannada<textarea name="story_text_kn" rows="8"><?= e($s['story_text_kn']) ?></textarea></label>
-    <label>Event schedule, one event per line, written as: time | event<textarea name="schedule" rows="6"><?= e($s['schedule']) ?></textarea></label>
-    <label>Bride side reception, written the same way<textarea name="reception_schedule" rows="4"><?= e($s['reception_schedule']) ?></textarea></label>
+    <p class="hint">The event times are in <b>Event map</b>, the venue in <b>Venue &amp; map</b>.</p>
     <button class="btn">Save changes</button>
   </form>
   <?php $picture('story_photo', 'Love story picture', 'Shown with your story.', '../assets/demo/couple.jpg'); ?>
@@ -862,6 +920,34 @@ function open(name) {
 }
 tabs.forEach((t) => t.addEventListener('click', () => open(t.dataset.tab)));
 open(sessionStorage.getItem('tab') || 'dashboard');
+
+// Event timeline rows: add, move, remove (saved only with "Save timeline")
+document.querySelectorAll('.timeline-form').forEach((form) => {
+  const rows = form.querySelector('.tl-rows');
+  let changed = false;
+  const mark = () => { changed = true; };
+  form.addEventListener('input', mark);
+  form.addEventListener('submit', () => { changed = false; });
+  addEventListener('beforeunload', (e) => { if (changed) e.preventDefault(); });
+  form.querySelector('[data-add]').addEventListener('click', () => {
+    const row = rows.lastElementChild.cloneNode(true);
+    row.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    rows.append(row);
+    row.querySelector('input').focus();
+    mark();
+  });
+  rows.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const row = btn.closest('.tl-row');
+    if (btn.hasAttribute('data-remove')) {
+      if (rows.children.length > 1) row.remove(); else row.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    } else if (btn.dataset.move === '-1' && row.previousElementSibling) row.previousElementSibling.before(row);
+    else if (btn.dataset.move === '1' && row.nextElementSibling) row.nextElementSibling.after(row);
+    else return;
+    mark();
+  });
+});
 
 // Wedding expenses: Plan / Expenses sub menu
 const subs = [...document.querySelectorAll('[data-sub]')];
