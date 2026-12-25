@@ -49,6 +49,39 @@ function store_image(string $tmp, string $dir): ?string
     return $ok ? $name : null;
 }
 
+const PLAN_STATUS = ['todo' => 'Not started', 'doing' => 'In progress', 'done' => 'Done / Ready'];
+const PAY_KIND = ['advance' => 'Advance', 'payment' => 'Payment'];
+
+/** Trimmed posted text, at most $max characters. */
+function posted(string $key, int $max): string
+{
+    return mb_substr(trim((string) ($_POST[$key] ?? '')), 0, $max);
+}
+
+/** A posted amount in rupees (commas allowed), or null if it is not a valid amount. */
+function posted_amount(string $key): ?float
+{
+    $v = str_replace([',', '₹', ' '], '', trim((string) ($_POST[$key] ?? '')));
+    if ($v === '' || !is_numeric($v)) return null;
+    $n = round((float) $v, 2);
+    return $n >= 0 && $n < 1e10 ? $n : null;
+}
+
+/** A posted YYYY-MM-DD date, or null. */
+function posted_date(string $key): ?string
+{
+    $d = (string) ($_POST[$key] ?? '');
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) ? $d : null;
+}
+
+/** Rupees with Indian grouping: ₹1,25,000. */
+function inr(float $n): string
+{
+    $s = (string) (int) round(abs($n));
+    if (strlen($s) > 3) $s = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', substr($s, 0, -3)) . ',' . substr($s, -3);
+    return ($n < 0 ? '-' : '') . '₹' . $s;
+}
+
 function drop_file(string $dir, string $file): void
 {
     if ($file !== '' && is_file($dir . basename($file))) unlink($dir . basename($file));
@@ -223,6 +256,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'delete_rsvp':
             db()->prepare('DELETE FROM rsvps WHERE id = ?')->execute([$id]);
             back('RSVP deleted.');
+
+        // Wedding plan
+        case 'plan_save':
+            $title = posted('title', 150);
+            if ($title === '') back('Please write what needs to be done.');
+            $status = (string) ($_POST['status'] ?? 'todo');
+            if (!isset(PLAN_STATUS[$status])) $status = 'todo';
+            $row = [$title, posted('notes', 600), posted_date('due_date'), $status];
+            if ($id) db()->prepare('UPDATE plan_items SET title = ?, notes = ?, due_date = ?, status = ? WHERE id = ?')->execute([...$row, $id]);
+            else db()->prepare('INSERT INTO plan_items (title, notes, due_date, status) VALUES (?, ?, ?, ?)')->execute($row);
+            back($id ? 'Plan item saved.' : 'Plan item added.');
+        case 'plan_status':
+            $status = (string) ($_POST['status'] ?? '');
+            if (!isset(PLAN_STATUS[$status])) back('Unknown status.');
+            db()->prepare('UPDATE plan_items SET status = ? WHERE id = ?')->execute([$status, $id]);
+            back('Status updated: ' . PLAN_STATUS[$status] . '.');
+        case 'plan_delete':
+            db()->prepare('DELETE FROM plan_items WHERE id = ?')->execute([$id]);
+            back('Plan item deleted.');
+
+        // Money in hand
+        case 'fund_save':
+            $amount = posted_amount('amount');
+            if (!$amount) back('Please enter the amount.');
+            $row = [posted('source', 150) ?: 'Money in hand', $amount, posted_date('received_on'), posted('note', 300)];
+            if ($id) db()->prepare('UPDATE funds SET source = ?, amount = ?, received_on = ?, note = ? WHERE id = ?')->execute([...$row, $id]);
+            else db()->prepare('INSERT INTO funds (source, amount, received_on, note) VALUES (?, ?, ?, ?)')->execute($row);
+            back($id ? 'Money entry saved.' : inr($amount) . ' added to money in hand.');
+        case 'fund_delete':
+            db()->prepare('DELETE FROM funds WHERE id = ?')->execute([$id]);
+            back('Money entry deleted.');
+
+        // Expenses and their payments
+        case 'expense_save':
+            $title = posted('title', 150);
+            $total = posted_amount('total');
+            if ($title === '' || $total === null) back('Please enter the expense name and total amount.');
+            $row = [$title, posted('vendor', 150), $total, posted_date('due_date'), posted('notes', 600)];
+            if ($id) {
+                $q = db()->prepare('SELECT COALESCE(SUM(amount), 0) FROM expense_payments WHERE expense_id = ?');
+                $q->execute([$id]);
+                $paid = (float) $q->fetchColumn();
+                if ($total < $paid) back('The total cannot be less than what is already paid (' . inr($paid) . ').');
+                db()->prepare('UPDATE expenses SET title = ?, vendor = ?, total = ?, due_date = ?, notes = ? WHERE id = ?')->execute([...$row, $id]);
+                back('Expense saved.');
+            }
+            $advance = posted_amount('advance') ?? 0;
+            if ($advance > $total) back('The advance cannot be more than the total.');
+            db()->prepare('INSERT INTO expenses (title, vendor, total, due_date, notes) VALUES (?, ?, ?, ?, ?)')->execute($row);
+            if ($advance > 0) {
+                db()->prepare("INSERT INTO expense_payments (expense_id, amount, kind, paid_on) VALUES (?, ?, 'advance', CURDATE())")->execute([db()->lastInsertId(), $advance]);
+            }
+            back('Expense added.');
+        case 'expense_delete':
+            db()->prepare('DELETE FROM expense_payments WHERE expense_id = ?')->execute([$id]);
+            db()->prepare('DELETE FROM expenses WHERE id = ?')->execute([$id]);
+            back('Expense deleted.');
+        case 'payment_add':
+            $q = db()->prepare('SELECT e.total, COALESCE(SUM(p.amount), 0) FROM expenses e LEFT JOIN expense_payments p ON p.expense_id = e.id WHERE e.id = ? GROUP BY e.id');
+            $q->execute([$id]);
+            if (!($found = $q->fetch(PDO::FETCH_NUM))) back('That expense is no longer in the list.');
+            $pending = (float) $found[0] - (float) $found[1];
+            $amount = posted_amount('amount');
+            if (!$amount) back('Please enter the amount paid.');
+            if ($amount > $pending + 0.001) back('That is more than the pending amount (' . inr($pending) . '). Edit the expense total first if it went up.');
+            $kind = isset(PAY_KIND[$_POST['kind'] ?? '']) ? $_POST['kind'] : 'payment';
+            db()->prepare('INSERT INTO expense_payments (expense_id, amount, kind, paid_on, note) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$id, $amount, $kind, posted_date('paid_on') ?? date('Y-m-d'), posted('note', 300)]);
+            back(inr($amount) . ' payment saved.');
+        case 'payment_delete':
+            db()->prepare('DELETE FROM expense_payments WHERE id = ?')->execute([$id]);
+            back('Payment deleted.');
     }
     back('');
 }
@@ -240,7 +345,16 @@ if ($logged) {
     $declined = count(array_filter($rsvps, fn($r) => !$r['attending']));
     $pending = count(array_filter($wishes, fn($w) => !$w['approved']));
     $daysLeft = $s['wedding_date'] ? max(0, (int) ceil((strtotime($s['wedding_date']) - time()) / 86400)) : '—';
-    $tabs = ['dashboard' => ['Dashboard', 0], 'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Story & schedule', 0], 'media' => ['Cover & portraits', 0], 'map' => ['Venue map', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
+    $plan = db()->query("SELECT * FROM plan_items ORDER BY status = 'done', due_date IS NULL, due_date, id")->fetchAll();
+    $funds = db()->query('SELECT * FROM funds ORDER BY received_on IS NULL, received_on DESC, id DESC')->fetchAll();
+    $expenses = db()->query("SELECT e.*, COALESCE(SUM(p.amount), 0) AS paid, COALESCE(SUM(CASE WHEN p.kind = 'advance' THEN p.amount END), 0) AS advance, COUNT(p.id) AS payments FROM expenses e LEFT JOIN expense_payments p ON p.expense_id = e.id GROUP BY e.id ORDER BY (e.total - COALESCE(SUM(p.amount), 0)) = 0, e.due_date IS NULL, e.due_date, e.id DESC")->fetchAll();
+    $payments = db()->query('SELECT expense_id, p.* FROM expense_payments p ORDER BY paid_on DESC, id DESC')->fetchAll(PDO::FETCH_GROUP);
+    $planCount = array_count_values(array_column($plan, 'status')) + ['todo' => 0, 'doing' => 0, 'done' => 0];
+    $money = ['in' => (float) array_sum(array_column($funds, 'amount')), 'total' => (float) array_sum(array_column($expenses, 'total')), 'paid' => (float) array_sum(array_column($expenses, 'paid')), 'advance' => (float) array_sum(array_column($expenses, 'advance'))];
+    $money['pending'] = $money['total'] - $money['paid'];
+    $money['left'] = $money['in'] - $money['paid'];
+    $money['need'] = max(0, $money['pending'] - $money['left']);
+    $tabs = ['dashboard' => ['Dashboard', 0], 'expenses' => ['Wedding expenses', $planCount['todo'] + $planCount['doing']],'details' => ['Wedding details', 0], 'photos' => ['Photos', count($photos)], 'story' => ['Story & schedule', 0], 'media' => ['Cover & portraits', 0], 'map' => ['Venue map', 0], 'music' => ['Song', 0], 'rsvps' => ['RSVPs', count($rsvps)], 'wishes' => ['Wishes', $pending]];
 }
 ?>
 <!DOCTYPE html>
@@ -334,6 +448,180 @@ document.querySelectorAll('input[type=password]').forEach((input) => {
     <p class="hint">Saved encrypted in the database. After this, the password in config.live.php is no longer used.</p>
     <button class="btn">Change password</button>
   </form>
+</div>
+
+<?php
+$today = date('Y-m-d');
+$day = fn(?string $d) => $d ? date('j M Y', strtotime($d)) : '';
+$planForm = function (array $p = []) use ($hidden) { ?>
+  <form method="post" class="stack">
+    <?= $hidden('plan_save', (int) ($p['id'] ?? 0)) ?>
+    <div class="fields">
+      <label class="wide">What needs to be done<input name="title" list="planIdeas" maxlength="150" required value="<?= e($p['title'] ?? '') ?>" placeholder="e.g. Book the bus"></label>
+      <label>Finish by (optional)<input type="date" name="due_date" value="<?= e($p['due_date'] ?? '') ?>"></label>
+      <label>Status<select name="status"><?php foreach (PLAN_STATUS as $k => $l): ?><option value="<?= $k ?>"<?= ($p['status'] ?? 'todo') === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
+      <label class="wide">Notes (optional)<textarea name="notes" rows="2" maxlength="600" placeholder="Phone number, who is in charge…"><?= e($p['notes'] ?? '') ?></textarea></label>
+    </div>
+    <button class="btn"><?= $p ? 'Save' : 'Add to plan' ?></button>
+  </form>
+<?php };
+$fundForm = function (array $f = []) use ($hidden, $today) { ?>
+  <form method="post" class="stack">
+    <?= $hidden('fund_save', (int) ($f['id'] ?? 0)) ?>
+    <div class="fields">
+      <label>From<input name="source" maxlength="150" value="<?= e($f['source'] ?? '') ?>" placeholder="e.g. Savings, Father, Loan"></label>
+      <label>Amount (₹)<input name="amount" inputmode="decimal" required value="<?= isset($f['amount']) ? (float) $f['amount'] : '' ?>" placeholder="50000"></label>
+      <label>Date<input type="date" name="received_on" value="<?= e($f['received_on'] ?? $today) ?>"></label>
+      <label>Note (optional)<input name="note" maxlength="300" value="<?= e($f['note'] ?? '') ?>"></label>
+    </div>
+    <button class="btn"><?= $f ? 'Save' : 'Add money' ?></button>
+  </form>
+<?php };
+$expenseForm = function (array $x = []) use ($hidden) { ?>
+  <form method="post" class="stack">
+    <?= $hidden('expense_save', (int) ($x['id'] ?? 0)) ?>
+    <div class="fields">
+      <label>Expense<input name="title" list="planIdeas" maxlength="150" required value="<?= e($x['title'] ?? '') ?>" placeholder="e.g. Stage decoration"></label>
+      <label>Paid to (optional)<input name="vendor" maxlength="150" value="<?= e($x['vendor'] ?? '') ?>" placeholder="Shop or person"></label>
+      <label>Total amount (₹)<input name="total" inputmode="decimal" required value="<?= isset($x['total']) ? (float) $x['total'] : '' ?>" placeholder="25000"></label>
+      <?php if (!$x): ?><label>Advance paid now (₹, optional)<input name="advance" inputmode="decimal" placeholder="0"></label><?php endif ?>
+      <label>Pay by (optional)<input type="date" name="due_date" value="<?= e($x['due_date'] ?? '') ?>"></label>
+      <label class="wide">Notes (optional)<textarea name="notes" rows="2" maxlength="600"><?= e($x['notes'] ?? '') ?></textarea></label>
+    </div>
+    <button class="btn"><?= $x ? 'Save' : 'Add expense' ?></button>
+  </form>
+<?php };
+?>
+<datalist id="planIdeas"><?php foreach (['Bus / vehicles', 'Stage decoration', 'Hall booking', 'Catering / food', 'Photographer & video', 'Invitation cards', 'Wedding dress', 'Jewellery', 'Makeup', 'Sound & lights', 'Mehendi', 'Gifts', 'Flowers', 'Return gifts'] as $idea): ?><option value="<?= $idea ?>"><?php endforeach ?></datalist>
+
+<div class="panel" id="expenses">
+  <div class="top"><h1>Wedding expenses</h1></div>
+  <div class="subnav" role="tablist">
+    <button type="button" role="tab" data-sub="plan">Wedding plan <span class="badge"><?= $planCount['done'] ?>/<?= count($plan) ?></span></button>
+    <button type="button" role="tab" data-sub="money">Expenses <span class="badge"><?= inr($money['pending']) ?> due</span></button>
+  </div>
+
+  <section class="sub" id="sub-plan">
+    <?php $pct = $plan ? round($planCount['done'] / count($plan) * 100) : 0; ?>
+    <div class="card">
+      <div class="progress"><i style="width:<?= $pct ?>%"></i></div>
+      <p class="hint"><b><?= $planCount['done'] ?></b> of <?= count($plan) ?> ready (<?= $pct ?>%) · <?= $planCount['doing'] ?> in progress · <?= $planCount['todo'] ?> not started</p>
+    </div>
+    <details class="card add"<?= $plan ? '' : ' open' ?>>
+      <summary>+ Add plan item</summary>
+      <?php $planForm() ?>
+    </details>
+    <div class="items">
+      <?php foreach ($plan as $p): $late = $p['due_date'] && $p['due_date'] < $today && $p['status'] !== 'done'; ?>
+      <div class="item st-<?= e($p['status']) ?>">
+        <div class="item-head">
+          <strong><?= e($p['title']) ?></strong>
+          <span class="tag st"><?= PLAN_STATUS[$p['status']] ?? e($p['status']) ?></span>
+        </div>
+        <?php if ($p['due_date'] || $p['notes']): ?>
+        <p class="hint"><?php if ($p['due_date']): ?><span class="<?= $late ? 'late' : '' ?>">Finish by <?= $day($p['due_date']) ?><?= $late ? ' (late)' : '' ?></span><?php endif ?><?= $p['due_date'] && $p['notes'] ? ' · ' : '' ?><?= nl2br(e($p['notes'])) ?></p>
+        <?php endif ?>
+        <form method="post" class="seg" aria-label="Change status">
+          <?= $hidden('plan_status', (int) $p['id']) ?>
+          <?php foreach (PLAN_STATUS as $k => $l): ?><button name="status" value="<?= $k ?>" class="<?= $p['status'] === $k ? 'on' : '' ?>"<?= $p['status'] === $k ? ' aria-pressed="true" disabled' : '' ?>><?= $l ?></button><?php endforeach ?>
+        </form>
+        <div class="item-foot">
+          <details class="edit"><summary>Edit</summary><?php $planForm($p) ?></details>
+          <?= $button('plan_delete', (int) $p['id'], 'Delete') ?>
+        </div>
+      </div>
+      <?php endforeach ?>
+    </div>
+    <?php if (!$plan): ?><p class="empty">Nothing in the plan yet. Add things like bus, decoration, catering.</p><?php endif ?>
+  </section>
+
+  <section class="sub" id="sub-money">
+    <div class="stats money">
+      <div class="stat"><span>Money in hand (added)</span><b><?= inr($money['in']) ?></b></div>
+      <div class="stat"><span>Total expenses</span><b><?= inr($money['total']) ?></b></div>
+      <div class="stat good"><span>Paid so far</span><b><?= inr($money['paid']) ?></b><small>Advance <?= inr($money['advance']) ?></small></div>
+      <div class="stat warn"><span>Still to pay</span><b><?= inr($money['pending']) ?></b></div>
+      <div class="stat"><span>Balance in hand</span><b><?= inr($money['left']) ?></b></div>
+      <div class="stat <?= $money['need'] > 0 ? 'bad' : 'good' ?>"><span><?= $money['need'] > 0 ? 'Need more money' : 'Enough money' ?></span><b><?= $money['need'] > 0 ? inr($money['need']) : '✓' ?></b></div>
+    </div>
+
+    <div class="card">
+      <h2>Money in hand</h2>
+      <details class="add"><summary>+ Add money</summary><?php $fundForm() ?></details>
+      <?php if ($funds): ?>
+      <div class="rows">
+        <?php foreach ($funds as $f): ?>
+        <div class="row-item">
+          <div class="grow"><strong><?= e($f['source']) ?></strong><span class="hint"><?= $day($f['received_on']) ?><?= $f['note'] !== '' ? ' · ' . e($f['note']) : '' ?></span></div>
+          <b class="amt"><?= inr((float) $f['amount']) ?></b>
+          <div class="item-foot">
+            <details class="edit"><summary>Edit</summary><?php $fundForm($f) ?></details>
+            <?= $button('fund_delete', (int) $f['id'], 'Delete') ?>
+          </div>
+        </div>
+        <?php endforeach ?>
+      </div>
+      <?php else: ?><p class="empty">Add the money you have for the wedding.</p><?php endif ?>
+    </div>
+
+    <div class="card">
+      <h2>Expenses</h2>
+      <details class="add"<?= $expenses ? '' : ' open' ?>><summary>+ Add expense</summary><?php $expenseForm() ?></details>
+      <div class="items">
+        <?php foreach ($expenses as $x):
+            $total = (float) $x['total']; $paid = (float) $x['paid']; $due = $total - $paid;
+            [$cls, $label] = $due <= 0 ? ['ok', 'Fully paid'] : ($paid > 0 ? ['part', 'Partly paid'] : ['no', 'Not paid']);
+            $late = $due > 0 && $x['due_date'] && $x['due_date'] < $today; ?>
+        <div class="item">
+          <div class="item-head">
+            <div><strong><?= e($x['title']) ?></strong><?php if ($x['vendor'] !== ''): ?><span class="hint"> · <?= e($x['vendor']) ?></span><?php endif ?></div>
+            <span class="tag <?= $cls ?>"><?= $label ?></span>
+          </div>
+          <div class="figures">
+            <div><span>Total</span><b><?= inr($total) ?></b></div>
+            <div><span>Paid</span><b class="paid"><?= inr($paid) ?></b><?php if ((float) $x['advance'] > 0): ?><small>Advance <?= inr((float) $x['advance']) ?></small><?php endif ?></div>
+            <div><span>To pay</span><b class="due"><?= inr($due) ?></b></div>
+          </div>
+          <div class="progress"><i style="width:<?= $total > 0 ? round($paid / $total * 100) : 100 ?>%"></i></div>
+          <?php if ($x['due_date'] || $x['notes'] !== ''): ?>
+          <p class="hint"><?php if ($x['due_date']): ?><span class="<?= $late ? 'late' : '' ?>">Pay by <?= $day($x['due_date']) ?><?= $late ? ' (late)' : '' ?></span><?php endif ?><?= $x['due_date'] && $x['notes'] !== '' ? ' · ' : '' ?><?= nl2br(e($x['notes'])) ?></p>
+          <?php endif ?>
+          <?php if ($due > 0): ?>
+          <details class="add pay"><summary>+ Add payment</summary>
+            <form method="post" class="stack">
+              <?= $hidden('payment_add', (int) $x['id']) ?>
+              <div class="fields">
+                <label>Amount (₹)<input name="amount" inputmode="decimal" required value="<?= round($due, 2) ?>"></label>
+                <label>Type<select name="kind"><?php foreach (PAY_KIND as $k => $l): ?><option value="<?= $k ?>"<?= $k === ($paid > 0 ? 'payment' : 'advance') ? ' selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
+                <label>Date<input type="date" name="paid_on" value="<?= $today ?>"></label>
+                <label>Note (optional)<input name="note" maxlength="300" placeholder="Cash, GPay…"></label>
+              </div>
+              <button class="btn">Save payment</button>
+            </form>
+          </details>
+          <?php endif ?>
+          <?php if (!empty($payments[$x['id']])): ?>
+          <details class="edit"><summary>Payments (<?= count($payments[$x['id']]) ?>)</summary>
+            <div class="rows">
+              <?php foreach ($payments[$x['id']] as $pay): ?>
+              <div class="row-item">
+                <div class="grow"><strong><?= PAY_KIND[$pay['kind']] ?? e($pay['kind']) ?></strong><span class="hint"><?= $day($pay['paid_on']) ?><?= $pay['note'] !== '' ? ' · ' . e($pay['note']) : '' ?></span></div>
+                <b class="amt"><?= inr((float) $pay['amount']) ?></b>
+                <?= $button('payment_delete', (int) $pay['id'], 'Delete') ?>
+              </div>
+              <?php endforeach ?>
+            </div>
+          </details>
+          <?php endif ?>
+          <div class="item-foot">
+            <details class="edit"><summary>Edit</summary><?php $expenseForm($x) ?></details>
+            <form method="post" class="inline" onsubmit="return confirm('Delete this expense and all its payments?')"><?= $hidden('expense_delete', (int) $x['id']) ?><button class="small">Delete</button></form>
+          </div>
+        </div>
+        <?php endforeach ?>
+      </div>
+    </div>
+  </section>
 </div>
 
 <div class="panel" id="map">
@@ -574,6 +862,17 @@ function open(name) {
 }
 tabs.forEach((t) => t.addEventListener('click', () => open(t.dataset.tab)));
 open(sessionStorage.getItem('tab') || 'dashboard');
+
+// Wedding expenses: Plan / Expenses sub menu
+const subs = [...document.querySelectorAll('[data-sub]')];
+function openSub(name) {
+  if (!document.getElementById('sub-' + name)) name = 'plan';
+  subs.forEach((b) => b.setAttribute('aria-selected', b.dataset.sub === name));
+  document.querySelectorAll('.sub').forEach((s) => s.classList.toggle('on', s.id === 'sub-' + name));
+  sessionStorage.setItem('sub', name);
+}
+subs.forEach((b) => b.addEventListener('click', () => openSub(b.dataset.sub)));
+openSub(sessionStorage.getItem('sub') || 'plan');
 
 // Listen to the built-in tunes
 let tune, playing;

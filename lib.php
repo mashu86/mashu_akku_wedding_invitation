@@ -156,6 +156,11 @@ function db(): PDO
         $pdo->exec('ALTER TABLE photos ADD position INT NOT NULL DEFAULT 0');
         $pdo->exec('UPDATE photos SET position = id');
     }
+    // Wedding plan and expenses (admin only)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS plan_items (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(150) NOT NULL, notes VARCHAR(600) NOT NULL DEFAULT '', due_date DATE NULL, status VARCHAR(10) NOT NULL DEFAULT 'todo', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS funds (id INT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(150) NOT NULL, amount DECIMAL(12,2) NOT NULL, received_on DATE NULL, note VARCHAR(300) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS expenses (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(150) NOT NULL, vendor VARCHAR(150) NOT NULL DEFAULT '', total DECIMAL(12,2) NOT NULL, due_date DATE NULL, notes VARCHAR(600) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS expense_payments (id INT AUTO_INCREMENT PRIMARY KEY, expense_id INT NOT NULL, amount DECIMAL(12,2) NOT NULL, kind VARCHAR(10) NOT NULL DEFAULT 'payment', paid_on DATE NULL, note VARCHAR(300) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (expense_id)) CHARACTER SET utf8mb4");
     return $pdo;
 }
 
